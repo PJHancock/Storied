@@ -7,11 +7,11 @@ A fresh React scrapbook interface in a native Swift WKWebView app. The visual st
 Node 24 and a compatible Swift toolchain are required. The 23 pinned npm distributions under vendor/npm support an offline bootstrap; their licenses are retained inside each archive and installed package. No sibling project is needed to build or run this project. The offline snapshot targets Apple silicon macOS. Use the install command below: npm ci currently rejects missing lock entries for unbundled optional binaries on other platforms; this is an open dependency-bootstrap cleanup before standard CI.
 
 ```sh
-npm install --offline --ignore-scripts --cache /private/tmp/memory-catcher-3-npm
+npm install --offline --ignore-scripts --cache /private/tmp/storied-npm
 npm run package
 ```
 
-Open `.build/Memory Catcher 3.app`. It bundles the React assets and runs without Vite or internet. Normal native data is stored under `~/Library/Application Support/MemoryCatcher3`; this is a new journal, separate from both predecessors.
+Open `.build/Storied.app`. It bundles the React assets and runs without Vite or internet. For compatibility with existing local data, the native vault remains under `~/Library/Application Support/MemoryCatcher3`.
 
 In Workshop, turn on Photos or Calendar to request OS permission. Photos are read from the system library (including iCloud Photos when available) and reduced to local thumbnails. Calendar reads events available to Apple Calendar, including Google calendars already synced to the device; direct Google account OAuth is still a planned step.
 
@@ -22,7 +22,7 @@ On a day page, write text and save it, upload `.txt`/`.md` into the draft, or up
 For isolated review use the executable with a disposable folder:
 
 ```sh
-".build/Memory Catcher 3.app/Contents/MacOS/MemoryCatcherHost" --vault /private/tmp/memory-catcher-3-review
+".build/Storied.app/Contents/MacOS/StoriedHost" --vault /private/tmp/storied-review
 ```
 
 To view the browser-only interface:
@@ -31,7 +31,7 @@ To view the browser-only interface:
 npm run dev
 ```
 
-The browser preview cannot save native memories and does not silently create a separate production browser journal. Native access is registered only by the packaged host. The macOS package has a new identifier `org.example.MemoryCatcher3.Development` and is signed ad hoc for local development.
+The browser preview cannot save native memories and does not silently create a separate production browser journal. Native access is registered only by the packaged host. The macOS development package uses `com.prestonhancock.storied.development` and is signed ad hoc for local development.
 
 ## Checks
 
@@ -44,13 +44,13 @@ The Swift test runner uses the installed Testing framework. Scripts select the i
 
 ## iPhone
 
-The iOS target and shared scheme are at `apps/apple/MemoryCatcher.xcodeproj`. Prepare its bundled frontend first:
+The iOS target and shared scheme are at `apps/apple/Storied.xcodeproj`; the shared scheme is `Storied`. Prepare its bundled frontend first:
 
 ```sh
 bash scripts/prepare-ios.sh
 ```
 
-Open the project in full Xcode, select MemoryCatcher3, choose a simulator or your signing team/device, and build. The selected toolchain on this machine is CommandLineTools, so actual iOS compilation and device behavior remain unverified. The Mac build does not establish iPhone support.
+Open the project in Xcode, select Storied, choose a simulator or your signing team/device, and build. The selected toolchain on this machine is CommandLineTools, so actual iOS compilation and device behavior remain unverified. The Mac build does not establish iPhone support.
 
 ## Next
 

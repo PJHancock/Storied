@@ -1,3 +1,75 @@
+# Week controls and summary placed around the book frame (2026-12-02)
+
+Moved week navigation to a centered control immediately above the book. The week title now sits in the left page header; Sync week and Edit spread sit in the right page header. The center gutter spans from those headers through the full day spread, and the weekly summary now follows below the book frame. Kept the same placement responsive on phone and Mac widths.
+
+Evaluation: `npm run package` and `bash scripts/prepare-ios.sh` passed. The iPhone 17 simulator build passed with Xcode using four compile jobs after freeing disk space by removing regenerable Xcode module cache and an old failed temporary build folder. Mac signature verification, CSS/JS equality checks across web, Mac and simulator bundles, and `git diff --check` passed. The simulator was not launched and a physical iPhone was not installed or reviewed.
+
+# Book spread bundled for Mac and iPhone (2026-12-02)
+
+Kept the two-page book and center spine at MacBook and phone widths. Rebuilt the signed Mac app at `.build/Storied.app`, refreshed the Xcode project’s `apps/apple/WebAssets`, and built the iOS simulator target using the existing Xcode DerivedData folder. The Mac app, Xcode source assets, and simulator app contain matching generated CSS/JS, so restarting the packaged Mac app or rebuilding from the Storied Xcode scheme uses the book layout.
+
+Evaluation: `npm run package`, `bash scripts/prepare-ios.sh`, and `xcodebuild -project apps/apple/Storied.xcodeproj -scheme Storied -sdk iphonesimulator -derivedDataPath /Users/prestonhancock/Library/Developer/Xcode/DerivedData/Storied-ckabewpnbdnqgicxkdaojpbwzgpz CODE_SIGNING_ALLOWED=NO build` passed; Mac app signature verification, CSS/JS bundle comparisons, and `git diff --check` passed. No simulator/app launch or physical iPhone install was performed. Device signing is still required to install on the phone.
+
+# Compact weekly book spread (2026-12-02)
+
+Removed the weekly memory-count/year footer and device-save notes. Moved “Sync week” into the week header beside navigation, kept the “THIS WEEK” label only for the current week, and retained summary progress only while work is active. The week now stays as a two-page spread at phone widths, with a continuous shaded center spine and compact day cards/padding for narrow pages.
+
+Evaluation: `npm run build` passed (TypeScript check, production Vite build, and generated HTML finalization); `git diff --check` passed. Search confirmed the removed count and device-save phrases are absent from the web source. No device/browser screenshot review was performed, so visual fit on an actual phone remains unverified.
+
+# Preserve the installed iOS app identity (2026-12-02)
+
+The display rename had changed the iOS bundle ID from the existing `com.prestonhancock.memorycatcher3` to `com.prestonhancock.storied`. That would make the updated target a separate app with separate iOS app-container data and Photos authorization. Restored the prior iOS bundle ID in Debug and Release while keeping the app's displayed name and product name Storied, so a signed install updates the existing app identity.
+
+Evaluation: Xcode project and Info plist lint passed. The iPhone device-SDK target was rebuilt and its Info plist confirms `CFBundleDisplayName=Storied` with the restored `com.prestonhancock.memorycatcher3` identifier. Signing/install still requires a valid development identity and reachable iPhone.
+
+# iPhone Photos fix built, but not installed (2026-12-02)
+
+The iPhone device-SDK target compiled with the cache-change detection and limited-Photos picker code before the bundle-ID correction above. That build used `CODE_SIGNING_ALLOWED=NO`, so it is not installable on a physical iPhone. `security find-identity` found no valid signing identities, and `devicectl list devices` timed out initializing CoreDeviceService; no app was installed or opened.
+
+Evaluation: `xcodebuild ... -sdk iphoneos -destination 'generic/platform=iOS' -arch arm64 CODE_SIGNING_ALLOWED=NO build` passed. The previous `npm run test:web` (29 tests), `npm test` (44 tests), and `npm run package` passed. No personal Photos library was queried, no Photos permission was changed, and no physical-device install or sync was attempted. To verify the actual photo, the current target must be signed and installed on the iPhone; the final image visibility still depends on Photos access including that asset.
+
+# Refresh recently added Photos assets (2026-12-02)
+
+New Photos assets could remain absent because connected-day cache reuse and automatic refresh only checked a 24-hour timestamp. Added a five-minute, per-visible-week inventory check comparing each cached day’s accessible Photos count and newest asset ID; a mismatch enters the existing sequential sync path. Cached previews must now include the current newest asset before the day view reuses them. Incomplete preview batches become eligible for retry after 15 minutes. When iOS Photos access is limited, Workshop now offers an explicit system picker to add selected items, then starts a week sync; it does not broaden access without user selection.
+
+Evaluation: `npm run build`, `npm run test:web` (29 tests), `npm test` (44 native tests), and `npm run package` passed. The shared native cache logic compiled for macOS; the iPhone simulator build for the latest picker change could not complete because Xcode exhausted available temporary disk while generating SDK modules. Its temporary build folders were removed. No personal Photos/Calendar library was queried and no device UI test was performed. A limited Photos selection will still only expose assets the user explicitly includes; images not available in that device's authorized Photos library cannot sync.
+
+# Storied product name applied across app surfaces (2026-12-02)
+
+Updated the browser title, native iOS and macOS display names, Mac package filename, native error and backup prompts, and backup folder labels to use Storied. Kept existing bundle IDs, host symbols, storage paths, and legacy backup format identifiers stable so this display rename does not change app identity or data compatibility.
+
+Evaluation: `npm run build` passed, including TypeScript checking, the production Vite build, and generated HTML finalization. `plutil -lint` passed for the iOS Info plist and Xcode project. Full Xcode and iPhone builds remain unavailable per the toolchain evidence below; no device UI review was performed.
+
+# Photos and Calendar day-load timeout investigation (2026-12-02)
+
+The week-context effect launched `resources.day` for all seven days concurrently, while the selected-day effect could request the same day again. Each uncached native read could perform PhotoKit thumbnail work and synchronous Vision analysis. The web bridge timeout only rejected the waiting UI promise; it did not cancel that native work, so retries could add load. The week now queues connected-day reads one at a time, identical pending day reads share one bridge request, and automatic day display skips Vision analysis. Explicit week sync continues to run preview analysis. Updated Workshop copy to describe the one-preview automatic load.
+
+Evaluation: `npm run build` and `npm run package` passed; the latter rebuilt and signature-verified the Mac app. No tests, personal Photos/Calendar access, or device UI review were performed. Full Xcode/device evidence remains as recorded above.
+
+# Rename active app identity to Storied (2026-12-02)
+
+Renamed the iOS Xcode project and shared scheme to `Storied`, renamed the Xcode target, Swift package/executable and host source folder, and aligned both Apple bundle products and the iOS bundle ID with Storied. Updated the app entry-point symbol, development bundle keys, build scripts, README, implementation plan and workspace instructions. The installed app name and icons already said Storied and remain so. Existing on-disk vault path, Keychain service/preferences, browser weather key, and backup format/receipt identifiers remain stable so the rename does not strand saved journal data, credentials, or old backups. Historical reports retain the names that appeared in their original build evidence.
+
+Evaluation: `bash scripts/prepare-ios.sh` passed. `xcodebuild -project apps/apple/Storied.xcodeproj -scheme Storied -sdk iphonesimulator -configuration Debug -derivedDataPath /private/tmp/storied-ios-build CODE_SIGNING_ALLOWED=NO build` passed for the iOS simulator. `npm run package` passed and produced/verifed `.build/Storied.app`. Xcode project/plist and scheme XML lint and Swift syntax parsing passed. The simulator app was compiled but not launched; physical-device signing/install and UI behavior remain unverified. No journal content or credentials were opened or changed. Legacy on-disk and Keychain identifiers remain for data continuity; old report/log text is historical evidence.
+
+# iOS bundle ID configured; signing account unavailable (2026-12-02)
+
+Replaced the iOS target's generic `org.example.MemoryCatcher3` bundle ID in Debug and Release with `com.prestonhancock.memorycatcher3`. Automatic signing remains enabled. The actual Personal Team cannot be selected or registered from this workspace because full Xcode is not installed/selected and no Xcode account session is available here. Xcode must confirm that the ID is available and create its development provisioning profile after the user adds their Apple Account and connects a device. The ID may need to change if Apple reports it is already registered.
+
+Evaluation: Xcode project plist lint passed and `rg` confirms both iOS configurations use the same ID. `xcodebuild` cannot run because `/Applications/Xcode.app` is absent and the selected developer directory is Command Line Tools. No account credentials were requested or changed. Phone installation is not yet configured or verified.
+
+# iPhone shell safe-area and keyboard foundation (2026-12-02)
+
+Started the phone MVP on the existing iOS SwiftUI/WKWebView shell. The bundled page now opts into iPhone safe-area insets, and the native web view lets the keyboard dismiss interactively while keeping vertical scrolling available. Missing bundled assets now point iOS developers to the iOS preparation script and Xcode scheme. The first usable phone slice remains text journal CRUD and durable drafts through the existing native SQLite bridge; this change does not claim that slice has passed device acceptance.
+
+Evaluation: `bash scripts/prepare-ios.sh` passed, including TypeScript checking, the Vite production build and copying production assets into `apps/apple/WebAssets`. `plutil -lint` passed for the iOS Info plist and Xcode project; `git diff --check` passed. An iOS simulator build was attempted but could not start: `xcodebuild` reports that the active developer directory is Command Line Tools and requires full Xcode. `simctl` and the iPhone SDK are unavailable, so iOS compilation, signing, install, phone layout, keyboard behavior, and journal restart behavior remain unverified. No tests, permissions, personal data, or device resources were used. No project phase is complete.
+
+# Web feature-boundary cleanup (2026-12-02)
+
+Moved original-memory actions, search media previews, and weekly card-style presentation rules from the root web module into `apps/web/src/features/`. The application keeps orchestration and native bridge calls; the extracted leaf modules keep their UI or pure presentation behavior. Removed four unreachable summary-edit handlers, their stale state, and unused React imports discovered with TypeScript's unused-local check; enabled `noUnusedLocals` in the normal compile. Added an architecture review describing existing trust boundaries, cleanup decisions and the next cohesive extraction targets. No confidently disposable source or evidence file was removed; package manifests, offline npm archives, reports, and the synthetic review asset remain intentionally available.
+
+Evaluation: `npm run build` passed (TypeScript check, Vite production build and asset finalization). No automated tests or native packaging were run. No synthetic vault, personal journal, Photos/Calendar permission or live provider was used. This is a structural frontend slice only; the page-flow and native store extractions remain follow-up work. No phase completion is claimed. See [Architecture review and modularization](../docs/decisions/0013-architecture-modularity.md).
+
 ## Move original memories between days (2026-11-19)
 
 Text memories and user-uploaded photo, audio, and video attachments can now be moved from their day page with a destination date picker. Text uses the existing revision-checked entry update; media uses a new validated native `media.move` bridge method that updates its SQLite day index and metadata while retaining the same ID and managed original file. A moved memory opens on its destination day. Moves invalidate day summary overrides for both dates, and a moved selected uploaded photo carries its headline selection when the destination has no existing choice. Automatically connected Photos-library items remain external context and are not moved by this control.
@@ -595,4 +667,99 @@ Evaluation: `npm run package` passed (TypeScript/Vite build, Swift host build, s
 ## Photo-proportioned day cards
 
 The image-led weekly card now spans the available page width and sizes its image to its natural proportions, with date, title, weather and extra images outside the photo. Automatic lead images and extra images use their natural proportions as well. Explicit placement choices remain available. The production web build and signed desktop package passed via `npm run package`; SwiftPM reported cache and deprecation warnings. No synthetic UI review was performed, and no personal data or permissions were accessed.
+
+# Editorial book spread (2026-12-02)
+
+Applied the approved Superdesign direction to the weekly view with a continuous warm paper spread, restrained binding, dated sections, clearer headings and body text, and quieter weather and photo treatments. Navigation, native bridge and storage behavior remain in place. The new presentation is isolated in `week-book.css`; the earlier card-style choices currently share the new editorial treatment on the weekly view.
+
+Evaluation: `npm run build` and all 29 web tests passed. No synthetic-vault visual review, native package rebuild, or device review was performed; photo placement, page editing, long content and narrow-screen rendering need visual evaluation. No personal journal or library permission was used. No phase completion is claimed.
+
+Native packaging follow-up: `npm run package` rebuilt and signed `.build/Storied.app`; its bundled CSS matches the production web build and signature verification passed. The first build encountered a Swift module cache from the former workspace path; packaging now uses a fresh workspace scratch directory. SwiftPM reported user-cache access, concurrency and deprecation warnings. No synthetic-vault UI review or feature interaction was performed, and no personal journal or library permissions were accessed.
+
+# Mac app icon (2026-12-02)
+
+Added the supplied journal artwork as the source for a multiresolution Mac icon and included the icon in the signed app bundle. `npm run package` succeeded; the bundled icon was recognized at 1024 pixels, the bundle points to it, and signature verification passed. SwiftPM reported existing cache and deprecation warnings. Finder and Dock rendering were not visually reviewed. No journal data or permissions were accessed.
+
+# Icon-matched book palette (2026-12-02)
+
+Adjusted the weekly cover to deep forest green, shifted journal pages toward warm ivory, and used muted gold for rules and control borders to echo the supplied app icon. Reader and settings paper share the warmer tone. Forced-colors support is retained.
+
+Evaluation: `npm run package` passed, including the web and native builds and signed Mac bundle. SwiftPM emitted existing user-cache and deprecated build-system warnings. No synthetic-vault visual review or device review was performed; rendering and contrast in actual content remain to be reviewed. No personal journal or library permissions were accessed.
+
+# Staggered days and compact weather (2026-12-02)
+
+Staggered weekly entries within the book pages and moved the weather description and temperatures into the date heading. Full weather details remain in the accessible label. The layout retains level text and accommodates narrow screens and photo placement.
+
+Evaluation: all 29 web tests and `npm run package` passed. The first package attempt found a stale pre-rename executable in the build bundle; it was moved to a temporary location and the rebuilt bundle passed signature verification. SwiftPM emitted existing cache and deprecation warnings. No synthetic-vault visual review, personal journal, or library permissions were used; photo placement, editing and narrow-screen rendering remain visually unverified.
+
+# More pronounced day alignment (2026-12-02)
+
+Weekly days now alternate against opposite page edges with a more visible offset and a minimum readable width. Narrow screens use a wider entry to preserve reading space.
+
+Evaluation: `npm run package` passed, including the web build and signed Mac bundle. SwiftPM reported existing cache and build-system warnings. No synthetic-vault UI review was performed; photo placement and narrow-screen appearance remain visually unverified. No personal journal or library permissions were accessed.
+
+# Colored scrapbook sheets (2026-12-02)
+
+Restored distinct, muted paper colors for the weekly day-style choices, with individual borders, spacing and gentle shadows. The date heading and compact weather remain together; day order and existing saved style choices are unchanged.
+
+Evaluation: `npm run package` passed, including the web and native builds and signed Mac bundle. SwiftPM reported existing cache and build-system warnings. No synthetic-vault visual review was performed; long text, photo placement, editing and narrow-screen appearance remain visually unverified. No personal journal or library permissions were accessed.
+
+# Xcode build diagnostics (2026-12-02)
+
+Fixed the iOS limited Photos picker build by importing PhotosUI and specifying the continuation type. Updated Calendar full-access checking, the Foundation Models options initializer for current compilers, and the audio export callback's sendability handling. Older compiler compatibility is retained for model options.
+
+Evaluation: the arm64 iOS simulator Debug build succeeded with signing and indexing disabled; the final incremental build reported no warnings or errors. An earlier build emitted Xcode's App Intents metadata-skipped warning and failed when the disk filled; the diagnostic build directory created for that attempt was removed. The volume still reported about 496 MiB free. Physical-device signing, runtime Photos picker, recording transcription, model generation and UI review remain unverified. No personal journal or library permission was used.
+# Simulator architecture build repair (2026-12-02)
+
+Xcode's issue navigator showed an x86_64 simulator link using an arm64-only JournalServices object, followed by missing-symbol errors. An earlier arm64-only verification had reused Xcode's ordinary DerivedData directory. Cleaned the Storied scheme's generated build products and rebuilt the generic iOS simulator target without overriding architectures.
+
+Evaluation: the clean Debug simulator build succeeded, and `lipo` confirmed that the resulting JournalServices object contains both x86_64 and arm64. Xcode emitted its App Intents metadata-skipped warning; no compilation or linker errors remained. The app was not launched, and physical-device signing and runtime behavior remain unverified. No personal journal or library permissions were used.
+
+# Simulator architecture setting (2026-12-02)
+
+The Xcode Debug configuration built the app for both simulator architectures while its local Swift package built only the active arm64 architecture. This reproduced the JournalServices linker failures after a clean build. Enabled `ONLY_ACTIVE_ARCH` for Debug so the app and package use the selected simulator architecture; Release remains unchanged.
+
+Evaluation: a fresh Debug build for the selected iPhone 18 Pro simulator succeeded. `lipo` confirmed that both the app and JournalServices object were arm64. Xcode reported only its App Intents metadata-skipped warning. The simulator app was not launched; physical-device signing and runtime behavior remain unverified. No personal journal or library permissions were used.
+
+
+# Mac Photos preview recovery (2026-12-02)
+
+PhotoKit thumbnail requests used high-quality-only delivery and a six-second deadline, then discarded the asset on timeout. That could omit recent or iCloud-backed Photos assets even though the Mac library contained them. Thumbnail requests now use opportunistic delivery, retain an early degraded rendition as a fallback, allow up to 20 seconds for the final rendition, and cancel only after returning the fallback or no image. Workshop sync reports how many previews could not load and reminds users that Photos must be available in the current device library through iCloud Photos.
+
+Evaluation: `npm run package` passed; the production web assets and signed `.build/Storied.app` were rebuilt with the Mac Swift host. SwiftPM emitted its existing read-only user-cache warnings. No personal Photos library, journal, or permission was accessed; no live sync was performed. Actual iCloud timing and whether the missing Tuesday image is present in the Mac Photos library remain unverified. If the image exists only on the iPhone, it must finish syncing to the Mac Photos library before Storied can read it.
+
+# Week spread header alignment (2026-12-02)
+
+Removed the divider lines beneath the week date and the Sync week/Edit spread controls. Matched the header regions to the same 63 px desktop height and 96 px compact-screen height so both day lists begin evenly across the spread.
+
+Evaluation: `npm run package` passed and rebuilt the signed Mac app. `git diff --check` passed. No interactive visual review was performed.
+
+# Compact week sync indicator (2026-12-02)
+
+Removed progress and completion copy from beneath Sync week on the weekly spread. The button keeps its label and shows a small animated spinner beside it while a sync runs; the sync control exposes its busy state to assistive technology. Suppressed the paused-summary progress card during sync so the spinner is the only week-spread sync indicator.
+
+Evaluation: `npm run package` passed and rebuilt the signed Mac app. `git diff --check` passed. No interactive UI walkthrough was performed.
+# iPhone icon and current interface assets (2026-12-02)
+
+Added an iOS app icon catalog based on the supplied Storied journal image. The Xcode target now prepares the production web assets before copying resources, preventing the iPhone build from using stale frontend files. The existing bundle identifier remains unchanged to preserve app identity and data.
+
+Evaluation: a Debug build for the iPhone 18 Pro simulator succeeded; the bundle contains the compiled AppIcon and its CSS and JavaScript match the latest production build. Installed the updated bundle over the existing simulator app without deleting its data; it was not launched or visually reviewed. Xcode emitted its App Intents metadata-skipped warning. No journal contents or personal library permissions were accessed. Physical-device installation remains unverified.
+
+
+# Add memory from days without a narrative summary (2026-12-02)
+
+Week cards with no summary detail, generic photo-inventory copy, photo-clue-only copy, or media whose contents have not been extracted now include an Add memory action. The action opens the Add drawer for that card’s date while preserving the week page; the card itself still opens the day. Future dates, page editing, and browser preview saving remain unavailable as before.
+
+Evaluation: `npm run package` passed, including TypeScript/Vite production build, Swift host build and signed Mac app packaging. `git diff --check` passed. No automated tests or interactive UI review were run.
+# Storied iOS bundle identity (2026-12-02)
+
+At the user's request, changed the iOS Debug and Release bundle identifier to `com.prestonhancock.storied`. This is a separate iOS app identity from `com.prestonhancock.memorycatcher3`: existing app-container data and permission grants are not automatically transferred. The old app must be retained if its data is needed; no migration or deletion was performed.
+
+Evaluation: Xcode project plist lint, parsed Debug/Release identifier checks, and `git diff --check` passed. Simulator builds were attempted both in the sandbox and with escalation, but `xcodebuild` aborted before compilation with exit 134 after reporting an FSEvents/cache-directory failure. Simulator and signed-device builds, provisioning, installation and data migration remain unverified. No personal journal or library permission was accessed.
+
+# Hide weekly spread editing (2026-12-02)
+
+Removed the Edit spread button and weekly editor popover from the week view, along with their unused visibility state. Existing saved page fields remain readable, and the day page editor remains available.
+
+Evaluation: `bash scripts/prepare-ios.sh` passed, including the TypeScript and production web build, and all 29 web tests passed. The updated iOS assets have been prepared; Xcode must rebuild and install the app for the change to appear on a phone. No synthetic-vault UI review or device install was performed, and no personal journal or library permissions were accessed.
 

@@ -1,0 +1,216 @@
+/* The weekly journal is typeset as a single book, with dated sections on each leaf. */
+.book-shell { padding: 12px; background: #243d35; border: 1px solid #52665a; border-radius: 7px; box-shadow: 0 18px 45px #14251f66; }
+.book-shell > .week-heading { margin: 0; padding: 24px clamp(20px, 3vw, 46px); background: #f8f4e9; border-bottom: 1px solid #d9d0bd; }
+.book-shell > .week-heading h1 { color: #302f29; font-size: clamp(30px, 3vw, 44px); letter-spacing: -.025em; line-height: 1.12; }
+.book-shell .eyebrow, .book-shell .highlight-label { color: #785346; font: 700 10px/1.4 system-ui, sans-serif; letter-spacing: .16em; }
+.book-shell .week-nav, .book-shell .spread-edit-trigger { background: #faf7ef; border-color: #cfc5b1; font-family: system-ui, sans-serif; }
+.book-shell .page-stack { top: 14px; bottom: 8px; background: #e3dac7; border-color: #42584a; box-shadow: none; }
+.book-shell .page-stack:before, .book-shell .page-stack:after { background: #d6ccb7; }
+.book-spread { grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); box-shadow: none; }
+.book-spread .page { padding: clamp(24px, 3vw, 46px); background: #f8f4e9; }
+.book-spread .page-left { box-shadow: inset -14px 0 22px -22px #736a58; }
+.book-spread .page-right { box-shadow: inset 14px 0 22px -22px #736a58; }
+.book-spread .gutter { background: linear-gradient(90deg,#eae3d4,#d5cbb9 50%,#eae3d4); box-shadow: inset 0 0 9px #776a5230; }
+.book-spread .gutter span, .book-shell .paperclip, .book-shell > .weekly-highlight:after { display: none; }
+.book-spread .left-days, .book-spread .right-days { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; align-content: start; }
+.book-spread .day-grid > .day-card[class] { grid-column: auto; width: 100%; min-height: 0; height: auto; margin: 0; padding: 20px 0; gap: 10px; border: 0; border-bottom: 1px solid #d8cfbd; border-radius: 0; background: transparent; box-shadow: none; clip-path: none; transform: none; filter: none; opacity: 1; }
+.book-spread .day-grid > .day-card[class]:first-child { padding-top: 0; }
+.book-spread .day-grid > .day-card[class]:before, .book-spread .day-grid > .day-card[class]:after { display: none; }
+.book-spread .day-grid > button.day-card:hover:enabled { background: #eee8da; box-shadow: 0 0 0 10px #eee8da; transform: none; }
+.book-spread .day-grid > .day-card:disabled { opacity: .7; }
+.book-spread .day-label, .book-spread .day-card--photo-headline .day-label { position: static; display: flex; align-items: baseline; gap: 9px; width: auto; max-width: 100%; padding: 0; background: transparent; border: 0; box-shadow: none; transform: none; }
+.book-spread .day-label > span { color: #785346; font: 700 11px/1.3 system-ui, sans-serif; letter-spacing: .14em; }
+.book-spread .day-label strong { color: #302f29; font: 600 24px/1 Georgia, serif; }
+.book-spread .day-label em { color: #526c5c; font: 500 12px/1.3 system-ui, sans-serif; }
+.book-spread .day-copy h3, .book-spread .day-photo-headline-copy h3, .book-spread .day-empty .day-copy h3 { margin: 0 0 6px; color: #302f29; font: 600 21px/1.25 Georgia, serif; }
+.book-spread .day-copy p { display: block; overflow: visible; color: #514e45; font: 14px/1.65 system-ui, sans-serif; }
+.book-spread .kept-tag { margin-top: 10px; color: #526c5c; }
+.book-spread .day-weather-sticker, .book-spread .day-card--photo-headline .day-weather-sticker { position: static; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; transform: none; }
+.book-spread .day-weather-copy > strong { font: 600 11px/1.3 system-ui, sans-serif; }
+.book-spread .day-photo, .book-spread .day-photo-extra { transform: none !important; box-shadow: none; }
+.book-spread .day-card--photo-headline-copy { padding: 0; background: transparent; }
+.book-shell > .week-page-footer { margin: 0; padding: 15px clamp(20px, 3vw, 46px); background: #f8f4e9; border-top: 1px solid #d8cfbd; }
+.book-shell > .weekly-highlight { margin: 0; padding: 28px clamp(20px, 3vw, 46px); background: #f8f4e9; border: 0; border-top: 1px solid #d8cfbd; border-radius: 0; filter: none; }
+.book-shell > .weekly-highlight h2 { color: #302f29; line-height: 1.2; }
+/* The cover and paper echo the forest-green journal in the app icon. */
+.book-shell {
+  background: linear-gradient(135deg, #29462c, #18351f 55%, #102b19);
+  border-color: #496044;
+  box-shadow: inset 0 0 0 1px #b2955659, 0 18px 45px #101e1670;
+}
+.book-shell > .week-heading,
+.book-spread .page,
+.book-shell > .week-page-footer,
+.book-shell > .weekly-highlight { background-color: #f6efde; }
+.book-shell > .week-heading { border-bottom-color: #cbb98f; }
+.book-shell .page-stack { background: #e4d7b9; border-color: #203d25; }
+.book-shell .page-stack:before, .book-shell .page-stack:after { background: #d5c6a5; }
+.book-spread .gutter { background: linear-gradient(90deg, #eee3cc, #d2c1a0 50%, #eee3cc); }
+.book-shell .eyebrow, .book-shell .highlight-label, .book-spread .day-label > span { color: #5a623b; }
+.book-spread .day-grid > .day-card[class] { border-bottom-color: #d9cba9; }
+.book-spread .day-grid > button.day-card:hover:enabled { background: #eee5d0; box-shadow: 0 0 0 10px #eee5d0; }
+.book-shell .week-nav, .book-shell .spread-edit-trigger { background: #fbf5e8; border-color: #c5ad75; }
+.book-shell > .week-page-footer, .book-shell > .weekly-highlight { border-top-color: #d6c59e; }
+.reader-paper, .single-paper { background-color: #f6efde; }
+/* Stagger the entries like pieces arranged on a page, while keeping text level. */
+.book-spread .day-grid > .day-card[class] { width: min(100%, max(240px, 72%)); }
+.book-spread .day-grid > .day-card:nth-child(even) { justify-self: end; }
+.book-spread .day-grid > .day-card:nth-child(odd) { justify-self: start; }
+.book-spread .day-card-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; min-width: 0; width: 100%; }
+.book-spread .day-photo-placement-beside .day-card-heading { grid-area: label; }
+.book-spread .day-card-heading .day-label { flex: 0 1 auto; }
+.book-spread .day-grid > .day-card .day-weather-sticker { display: inline-flex; align-items: center; gap: 5px; width: auto; max-width: 100%; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; color: #5d6750; transform: none; }
+.book-spread .day-weather-sticker > svg { color: #806a3f; }
+.book-spread .day-weather-copy { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 6px; }
+.book-spread .day-weather-copy > strong, .book-spread .day-card.day-sparse .day-weather-copy > strong { font: 600 11px/1.3 system-ui, sans-serif; color: #526449; }
+.book-spread .day-weather-range, .book-spread .day-card.day-sparse .day-weather-range { font: 11px/1.3 system-ui, sans-serif; color: #5e5d50; }
+/* Individual sheets bring color and a handmade feel to the open journal. */
+.book-spread .left-days, .book-spread .right-days { gap: 18px; }
+.book-spread .day-grid > .day-card[class],
+.book-spread .day-grid > .day-card[class]:first-child {
+  padding: 16px 18px 18px;
+  background: var(--sheet-color, #f0e5cb);
+  border: 1px solid var(--sheet-edge, #cbbd9f);
+  border-radius: 2px;
+  box-shadow: 1px 3px 5px #463d2922, 0 1px 0 #fff9ec80 inset;
+}
+.book-spread .day-grid > .scrap-style-0 { --sheet-color: #eee1b8; --sheet-edge: #c9b580; }
+.book-spread .day-grid > .scrap-style-1 { --sheet-color: #dbe5d5; --sheet-edge: #aabda2; }
+.book-spread .day-grid > .scrap-style-2 { --sheet-color: #ecd3c6; --sheet-edge: #c7a99a; }
+.book-spread .day-grid > .scrap-style-3 { --sheet-color: #cbdcca; --sheet-edge: #9fb59e; }
+.book-spread .day-grid > .scrap-style-4 { --sheet-color: #e1e9e5; --sheet-edge: #acbeb5; }
+.book-spread .day-grid > .scrap-style-5 { --sheet-color: #e7d8da; --sheet-edge: #c4aeb0; }
+.book-spread .day-grid > .scrap-style-6 { --sheet-color: #efe2c7; --sheet-edge: #cbb999; }
+.book-spread .day-grid > .scrap-style-7 { --sheet-color: #d9e1ca; --sheet-edge: #aab995; }
+.book-spread .day-grid > button.day-card:hover:enabled { background: var(--sheet-color, #f0e5cb); box-shadow: 1px 5px 9px #463d2938, 0 1px 0 #fff9ec80 inset; }
+.book-spread .day-grid > .day-card-wrap { display: flex; flex-direction: column; gap: 2px; grid-column: auto; width: min(100%, max(240px, 72%)); min-width: 0; justify-self: start; }
+.book-spread .day-grid > .day-card-wrap--even { justify-self: end; }
+.book-spread .day-grid > .day-card-wrap.scrap-style-0 { --sheet-color: #eee1b8; --sheet-edge: #c9b580; }
+.book-spread .day-grid > .day-card-wrap.scrap-style-1 { --sheet-color: #dbe5d5; --sheet-edge: #aabda2; }
+.book-spread .day-grid > .day-card-wrap.scrap-style-2 { --sheet-color: #ecd3c6; --sheet-edge: #c7a99a; }
+.book-spread .day-grid > .day-card-wrap.scrap-style-3 { --sheet-color: #cbdcca; --sheet-edge: #9fb59e; }
+.book-spread .day-grid > .day-card-wrap.scrap-style-4 { --sheet-color: #e1e9e5; --sheet-edge: #acbeb5; }
+.book-spread .day-grid > .day-card-wrap.scrap-style-5 { --sheet-color: #e7d8da; --sheet-edge: #c4aeb0; }
+.book-spread .day-grid > .day-card-wrap.scrap-style-6 { --sheet-color: #efe2c7; --sheet-edge: #cbb999; }
+.book-spread .day-grid > .day-card-wrap.scrap-style-7 { --sheet-color: #d9e1ca; --sheet-edge: #aab995; }
+.book-spread .day-card-wrap > .day-card { width: 100%; height: auto; min-width: 0; min-height: 76px; margin: 0; padding: 10px 12px; gap: 5px; background: var(--sheet-color, #f0e5cb); border: 1px solid var(--sheet-edge, #cbbd9f); border-radius: 2px; box-shadow: 1px 3px 5px #463d2922, 0 1px 0 #fff9ec80 inset; transform: none; }
+.book-spread .day-card-wrap > .day-card:before, .book-spread .day-card-wrap > .day-card:after { display: none; }
+.book-spread .day-card-wrap > .day-card.day-note { min-height: 112px; padding: 14px 14px 16px; gap: 8px; }
+.book-spread .day-card-wrap > .day-card.day-feature { min-height: 150px; padding: 14px 14px 16px; gap: 8px; }
+.book-spread .day-card-wrap > .day-card:hover:enabled { background: var(--sheet-color, #f0e5cb); box-shadow: 1px 5px 9px #463d2938, 0 1px 0 #fff9ec80 inset; transform: none; }
+.day-add-memory { display: inline-flex; align-items: center; align-self: flex-end; gap: 5px; min-height: 30px; padding: 3px 7px; border-color: transparent; background: transparent; color: #405f47; font: 650 12px/1.3 system-ui, sans-serif; }
+.day-add-memory:hover:enabled { background: #d9e1ca; }
+@media (max-width: 700px) {
+  .book-spread .day-grid > .day-card-wrap { width: min(100%, max(240px, 86%)); }
+  .book-spread .day-card-wrap > .day-card { width: 100%; padding: 10px 7px 11px; }
+  .book-spread .day-card-wrap > .day-card.day-note, .book-spread .day-card-wrap > .day-card.day-feature { padding: 10px 7px 11px; }
+}
+@media (forced-colors: active) {
+  .book-spread .day-card-wrap > .day-card { background: Canvas; color: CanvasText; border: 1px solid CanvasText; box-shadow: none; }
+  .day-add-memory { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+}
+@media (max-width: 1050px) { .book-spread { display: block; } .book-spread .page-right { padding-top: 0; } .book-spread .page-left { padding-bottom: 20px; } }
+@media (max-width: 700px) { .book-shell { padding: 6px; } .book-shell > .week-heading { grid-template-columns: 1fr; gap: 14px; padding: 20px; } .book-shell > .week-heading > div:first-child, .book-shell .week-heading-actions { grid-column: 1; grid-row: auto; } .book-shell .week-heading-actions { justify-content: flex-start; flex-wrap: wrap; } .book-spread .page { padding: 24px 20px; } .book-spread .page-right { padding-top: 0; } }
+@media (max-width: 700px) { .book-spread .day-grid > .day-card[class] { width: min(100%, max(240px, 86%)); } }
+@media (forced-colors: active) { .book-shell, .book-shell > .week-heading, .book-spread .page, .book-shell > .week-page-footer, .book-shell > .weekly-highlight { background: Canvas; color: CanvasText; border-color: CanvasText; } .book-spread .day-grid > .day-card[class] { background: Canvas; color: CanvasText; border-bottom: 1px solid CanvasText; } .book-spread .day-label > span, .book-spread .day-label strong, .book-spread .day-copy h3, .book-spread .day-copy p { color: CanvasText; } }
+@media (forced-colors: active) { .reader-paper, .single-paper { background: Canvas; color: CanvasText; } }
+@media (forced-colors: active) { .book-spread .day-grid > .day-card .day-weather-sticker, .book-spread .day-weather-copy > strong, .book-spread .day-weather-range { color: CanvasText; } }
+@media (forced-colors: active) { .book-spread .day-grid > .day-card[class], .book-spread .day-grid > .day-card[class]:first-child { background: Canvas; color: CanvasText; border: 1px solid CanvasText; box-shadow: none; } }
+
+/* Keep the journal open as a two-page book at every viewport width. */
+.book-spread { display: grid; grid-template-columns: minmax(0, 1fr) clamp(14px, 2vw, 24px) minmax(0, 1fr); }
+.book-spread .gutter { display: block; position: relative; z-index: 1; background: linear-gradient(90deg, #eee3cc 0%, #d2c1a0 32%, #988766 50%, #d2c1a0 68%, #eee3cc 100%); box-shadow: inset 3px 0 6px #68563833, inset -3px 0 5px #68563822; }
+.book-spread .gutter::before { content: ''; position: absolute; inset: 0 auto 0 50%; width: 3px; transform: translateX(-50%); background: linear-gradient(90deg, #584a31, #f0e5cb 48%, #6d5d40); box-shadow: 0 0 5px #342a1b70; }
+.book-spread .gutter span { display: none; }
+.book-spread .page-left { border-radius: 4px 0 0 4px; box-shadow: inset -12px 0 18px -18px #53452d; }
+.book-spread .page-right { border-radius: 0 4px 4px 0; box-shadow: inset 12px 0 18px -18px #53452d; }
+.week-heading-actions .week-sync { max-width: min(260px, 28vw); text-align: center; }
+.week-heading-actions .week-sync button { min-height: 40px; padding: 6px 10px; white-space: nowrap; }
+.week-heading-actions .week-sync p { margin: 4px 0 0; font-size: 11px; line-height: 1.35; }
+@media (max-width: 1050px) {
+  .book-spread { display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); }
+  .book-spread .page { min-width: 0; padding: 20px 14px; }
+  .book-spread .page-right { padding-top: 20px; }
+}
+@media (max-width: 700px) {
+  .book-shell > .week-heading { grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 10px 2px; }
+  .book-shell > .week-heading > div:first-child { grid-column: 1; grid-row: 1; }
+  .week-heading-actions { grid-column: 1; grid-row: 2; justify-content: space-between; flex-wrap: wrap; gap: 6px; width: 100%; }
+  .week-heading-actions .week-sync { flex: 0 0 auto; max-width: none; text-align: left; }
+  .week-heading-actions .week-sync p { text-align: left; }
+  .week-heading-actions .spread-edit-trigger { min-width: 0; padding: 6px 8px; }
+  .book-spread { grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr); min-height: auto; grid-auto-rows: auto; }
+  .book-spread .page, .book-spread .page-right { padding: 14px 8px; }
+  .book-spread .left-days, .book-spread .right-days { gap: 8px; }
+  .book-spread .day-grid > .day-card[class], .book-spread .day-grid > .day-card[class]:first-child { width: 100%; min-width: 0; padding: 10px 7px 11px; gap: 6px; }
+  .book-spread .day-card-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 5px; }
+  .book-spread .day-label { display: flex; flex: 0 1 auto; align-items: baseline; gap: 4px; white-space: nowrap; }
+  .book-spread .day-label > span { display: inline; font-size: 8px; letter-spacing: .06em; }
+  .book-spread .day-label strong { display: inline; margin-top: 0; font-size: 18px; }
+  .book-spread .day-label em { font-size: 10px; }
+  .book-spread .day-card-heading .day-weather-sticker { flex: 0 1 auto; min-width: 0; margin-top: 0; gap: 3px; white-space: nowrap; }
+  .book-spread .day-card-heading .day-weather-copy { min-width: 0; }
+  .book-spread .day-card-heading .day-weather-copy > strong { display: none; }
+  .book-spread .day-card-heading .day-weather-range { font-size: 10px; }
+  .book-spread .day-copy h3, .book-spread .day-photo-headline-copy h3, .book-spread .day-empty .day-copy h3 { font-size: 15px; }
+  .book-spread .day-copy p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+  .book-spread .day-photo, .book-spread .day-photo-extra { max-width: 100%; }
+}
+@media (max-width: 360px) {
+  .book-shell { padding-right: 4px; padding-left: 4px; }
+  .book-spread .page, .book-spread .page-right { padding-right: 6px; padding-left: 6px; }
+  .week-heading-actions { gap: 4px; }
+  .week-nav button { padding-right: 7px; padding-left: 7px; }
+}
+
+/* The navigation sits above the cover; both page headers live inside the spread. */
+.week-view { width: 100%; max-width: min(100%, 1640px); min-width: 0; margin: 0 auto; }
+.week-view > .week-adjustment { display: flex; justify-content: center; margin: 0 auto 12px; }
+.week-view .week-nav { margin: 0; }
+.week-view > .book-shell { width: 100%; max-width: none; padding: 0; overflow: visible; }
+.book-shell .book-spread { min-height: clamp(390px, calc(100dvh - 350px), 920px); grid-auto-rows: minmax(clamp(390px, calc(100dvh - 350px), 920px), 1fr); align-items: stretch; }
+.book-shell .book-spread > .page-left, .book-shell .book-spread > .page-right { min-width: 0; padding: clamp(18px, 2.5vw, 38px); }
+.book-shell .book-spread > .page-left > .week-heading { display: block; min-height: 63px; margin: 0; padding: 5px 0 12px; border: 0; }
+.book-shell .week-heading:after { display: none; }
+.book-shell .week-heading h1 { margin: 5px 0 0; font-size: clamp(22px, 3vw, 42px); line-height: 1.06; overflow-wrap: anywhere; }
+.book-shell .week-heading .eyebrow { font-size: 9px; }
+.book-shell .week-page-actions { position: relative; display: flex; align-items: flex-start; justify-content: flex-end; flex-wrap: wrap; gap: 10px; min-height: 63px; padding: 5px 0 12px; border: 0; }
+.book-shell .week-page-actions .week-sync { max-width: 100%; margin: 0; text-align: right; }
+.book-shell .week-page-actions .week-sync p { margin: 4px 0 0; font-size: 11px; line-height: 1.35; }
+.book-shell .week-page-actions .week-sync-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.book-shell .week-page-actions .week-sync-spinner { width: 13px; height: 13px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: summary-spin .8s linear infinite; }
+.book-shell .week-page-actions .spread-edit-trigger { min-width: 0; }
+.book-shell .week-editor-popover { top: calc(100% + 8px); right: 0; width: min(560px, calc(100vw - 42px)); }
+.book-shell .week-page-status { margin-top: auto; padding-top: 12px; }
+.book-shell .week-page-status .summary-progress { margin: 0; padding: 10px; font-size: 12px; }
+.week-view > .weekly-highlight { width: min(100%, 1640px); margin: 12px auto 8px; padding: 22px clamp(18px, 3vw, 34px); background: #f6efde; border: 1px solid #d6c59e; border-radius: 4px; clip-path: none; filter: none; }
+.week-view > .weekly-highlight h2 { color: #302f29; font-size: clamp(22px, 2.6vw, 30px); line-height: 1.2; }
+.week-view > .on-this-day { width: min(100%, 1200px); }
+@media (max-width: 1050px) {
+  .book-shell .book-spread { grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); }
+  .book-shell .book-spread > .page-left, .book-shell .book-spread > .page-right { padding: 18px 14px; }
+}
+@media (max-width: 700px) {
+  .week-view > .week-adjustment { margin-bottom: 9px; }
+  .week-view > .book-shell { padding: 0; }
+  .book-shell .book-spread { grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr); min-height: auto; grid-auto-rows: auto; }
+  .book-shell .book-spread > .page-left, .book-shell .book-spread > .page-right { padding: 14px 8px; }
+  .book-shell .book-spread > .page-left > .week-heading { min-height: 96px; padding: 5px 0 9px; }
+  .book-shell .week-heading h1 { font-size: clamp(19px, 6vw, 25px); }
+  .book-shell .week-page-actions { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; flex-wrap: nowrap; gap: 6px; min-height: 96px; padding: 5px 0 9px; }
+  .book-shell .week-page-actions .week-sync { text-align: left; }
+  .book-shell .week-page-actions .week-sync button, .book-shell .week-page-actions .spread-edit-trigger { width: 100%; min-height: 38px; padding: 5px 4px; font-size: 11px; }
+  .book-shell .week-page-actions .week-sync p { text-align: left; }
+  .book-shell .week-editor-popover { right: 0; width: min(560px, calc(100vw - 32px)); }
+  .book-shell .book-spread .left-days, .book-shell .book-spread .right-days { gap: 8px; padding-top: 10px; }
+  .week-view > .weekly-highlight { margin-top: 9px; padding: 17px 15px; }
+}
+@media (max-width: 360px) {
+  .book-shell .book-spread { grid-template-columns: minmax(0, 1fr) 12px minmax(0, 1fr); }
+  .book-shell .book-spread > .page-left, .book-shell .book-spread > .page-right { padding-right: 6px; padding-left: 6px; }
+}
+@media (forced-colors: active) {
+  .week-view > .week-adjustment .week-nav, .book-shell .book-spread > .page-left > .week-heading, .book-shell .week-page-actions { border-color: CanvasText; }
+  .week-view > .weekly-highlight { background: Canvas; color: CanvasText; border-color: CanvasText; }
+}
+@media (prefers-reduced-motion: reduce) { .book-shell .week-page-actions .week-sync-spinner { animation: none; } }

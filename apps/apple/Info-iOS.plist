@@ -11,13 +11,13 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Record a video memory only when you tap Record video.</string>
 	<key>CFBundleDisplayName</key>
-	<string>Memory Catcher 3</string>
+	<string>Storied</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleName</key>
-	<string>Memory Catcher 3</string>
+	<string>Storied</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

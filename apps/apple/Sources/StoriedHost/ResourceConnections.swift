@@ -15,8 +15,10 @@ final class ResourceConnections {
     private let store: JournalStore
     private let eventStore = EKEventStore()
     private let photoKey = "resource.photos.enabled"
+    private let photoValidationKey = "resource.photos.lastValidation"
     private var visualCache: [String: (Date?, String?)] = [:]
     private let calendarKey = "resource.calendar.enabled"
+    private let photoValidationInterval: TimeInterval = 300
 
     init(store: JournalStore) throws {
         self.store = store
@@ -30,6 +32,10 @@ final class ResourceConnections {
         let calendar = calendarAccess()
         return ["photos": ["enabled": try store.resourceEnabled("photos") == true && (photos == "authorized" || photos == "limited"), "access": photos],
                 "calendar": ["enabled": try store.resourceEnabled("calendar") == true && (calendar == "fullAccess" || calendar == "authorized"), "access": calendar]]
+    }
+
+    func notePhotosChanged() {
+        preferences.set(0.0, forKey: photoValidationKey)
     }
 
     func setEnabled(resource: String, enabled: Bool) async throws -> [String: Any] {
@@ -50,7 +56,7 @@ final class ResourceConnections {
             if current == .notDetermined {
                 granted = (try? await eventStore.requestFullAccessToEvents()) ?? false
             } else {
-                granted = current == .fullAccess || current == .authorized
+                granted = current == .fullAccess
             }
         }
         try store.setResourceEnabled(resource, enabled: granted)
@@ -63,18 +69,23 @@ final class ResourceConnections {
         guard (0...12).contains(previewLimit) else { throw ServiceError("invalid", "Request at most 12 Photos previews at a time.") }
         let photosAreConnected = try store.resourceEnabled("photos") == true && (photoAccess() == "authorized" || photoAccess() == "limited")
         let calendarAreConnected = try store.resourceEnabled("calendar") == true && (calendarAccess() == "fullAccess" || calendarAccess() == "authorized")
+        let photoSnapshot = photosAreConnected ? photoSnapshot(start: interval.start, end: interval.end) : nil
         if previewLimit > 0,
            let cache = try store.connectedDayCache(day: rawDay),
            let syncedAt = ISO8601DateFormatter().date(from: cache.syncedAt),
            Date().timeIntervalSince(syncedAt) >= 0,
            Date().timeIntervalSince(syncedAt) < 24 * 60 * 60,
            let raw = decodeCache(cache.payload),
-           (raw["previewsIncluded"] as? Bool == true || previewLimit == 1),
+           photoCacheMatches(raw, snapshot: photoSnapshot),
+           hasRequestedPreviews(raw, limit: previewLimit, snapshot: photoSnapshot),
            (!photosAreConnected || raw["photosIncluded"] as? Bool == true),
            (!calendarAreConnected || raw["calendarIncluded"] as? Bool == true) {
             return try present(raw, day: rawDay)
         }
-        let raw = try await fetchDay(interval: interval, previewLimit: previewLimit)
+        // Opening a day should return a thumbnail promptly. Vision analysis is
+        // reserved for explicit sync batches so navigating the scrapbook does
+        // not wait on image recognition.
+        let raw = try await fetchDay(interval: interval, previewLimit: previewLimit, analyzePreviews: false)
         if previewLimit > 0 { try save(raw, day: rawDay) }
         return try present(raw, day: rawDay)
     }
@@ -82,13 +93,26 @@ final class ResourceConnections {
     func needsSync(days: [String]) throws -> Bool {
         guard days.count <= 7 else { throw ServiceError("invalid", "Select at most seven days.") }
         let status = try status()
-        guard (status["photos"] as? [String: Any])?["enabled"] as? Bool == true || (status["calendar"] as? [String: Any])?["enabled"] as? Bool == true else { return false }
+        let photosEnabled = (status["photos"] as? [String: Any])?["enabled"] as? Bool == true
+        let calendarEnabled = (status["calendar"] as? [String: Any])?["enabled"] as? Bool == true
+        guard photosEnabled || calendarEnabled else { return false }
+        let now = Date()
+        let validatePhotoChanges = photosEnabled && now.timeIntervalSince1970 - preferences.double(forKey: photoValidationKey) >= photoValidationInterval
         for day in days {
-            _ = try dayInterval(day)
+            let interval = try dayInterval(day)
             guard let cache = try store.connectedDayCache(day: day),
                   let date = ISO8601DateFormatter().date(from: cache.syncedAt),
-                  Date().timeIntervalSince(date) >= 0, Date().timeIntervalSince(date) < 86400 else { return true }
+                  now.timeIntervalSince(date) >= 0, now.timeIntervalSince(date) < 86400,
+                  let raw = decodeCache(cache.payload) else { return true }
+            if photosEnabled && raw["photosIncluded"] as? Bool != true { return true }
+            if calendarEnabled && raw["calendarIncluded"] as? Bool != true { return true }
+            if photosEnabled && !photosComplete(raw) && now.timeIntervalSince(date) >= 15 * 60 { return true }
+            if validatePhotoChanges {
+                let current = photoSnapshot(start: interval.start, end: interval.end)
+                if !photoCacheMatches(raw, snapshot: current) { return true }
+            }
         }
+        if validatePhotoChanges { preferences.set(now.timeIntervalSince1970, forKey: photoValidationKey) }
         return false
     }
 
@@ -139,7 +163,7 @@ final class ResourceConnections {
         raw["photos"] = photos
         raw["photoCount"] = batch.totalCount
         let nextOffset = min(offset + 12, batch.totalCount)
-        raw["previewsIncluded"] = nextOffset >= batch.totalCount
+        raw["previewsIncluded"] = nextOffset >= batch.totalCount && photos.count >= batch.totalCount
         try save(raw, day: day)
         return ["nextOffset": nextOffset, "hasMore": nextOffset < batch.totalCount,
                 "photoCount": batch.totalCount, "loadedCount": photos.count]
@@ -158,7 +182,7 @@ final class ResourceConnections {
         return interval
     }
 
-    private func fetchDay(interval: DateInterval, previewLimit: Int = 12) async throws -> [String: Any] {
+    private func fetchDay(interval: DateInterval, previewLimit: Int = 12, analyzePreviews: Bool = true) async throws -> [String: Any] {
         var photos: [[String: Any]] = []
         var photoCount = 0
         var events: [[String: Any]] = []
@@ -166,9 +190,10 @@ final class ResourceConnections {
         let calendarAccess = calendarAccess()
         let photosIncluded = try store.resourceEnabled("photos") == true && (photoAccess == "authorized" || photoAccess == "limited")
         let calendarIncluded = try store.resourceEnabled("calendar") == true && (calendarAccess == "fullAccess" || calendarAccess == "authorized")
+        let photoSnapshot = photosIncluded ? photoSnapshot(start: interval.start, end: interval.end) : (count: 0, latestID: nil)
         if photosIncluded {
-            let fetched = await photosForDay(start: interval.start, end: interval.end, limit: previewLimit)
-            photos = fetched.items; photoCount = fetched.totalCount
+            let fetched = await photosForDay(start: interval.start, end: interval.end, limit: previewLimit, analyzeVisuals: analyzePreviews)
+            photos = fetched.items; photoCount = photoSnapshot.count
         }
         if calendarIncluded {
             let predicate = eventStore.predicateForEvents(withStart: interval.start, end: interval.end, calendars: nil)
@@ -184,7 +209,37 @@ final class ResourceConnections {
         }
         return ["photos": photos, "photoCount": photoCount, "events": events,
                 "photosIncluded": photosIncluded, "calendarIncluded": calendarIncluded,
+                "latestPhotoID": photoSnapshot.latestID as Any? ?? NSNull(),
                 "previewsIncluded": previewLimit == 12]
+    }
+
+    private func photoSnapshot(start: Date, end: Date) -> (count: Int, latestID: String?) {
+        let predicate = NSPredicate(format: "creationDate >= %@ AND creationDate < %@", start as NSDate, end as NSDate)
+        let countOptions = PHFetchOptions()
+        countOptions.predicate = predicate
+        let count = PHAsset.fetchAssets(with: countOptions).count
+        let latestOptions = PHFetchOptions()
+        latestOptions.predicate = predicate
+        latestOptions.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        latestOptions.fetchLimit = 1
+        return (count, PHAsset.fetchAssets(with: latestOptions).firstObject?.localIdentifier)
+    }
+
+    private func photoCacheMatches(_ raw: [String: Any], snapshot: (count: Int, latestID: String?)?) -> Bool {
+        guard let snapshot else { return true }
+        return raw["photoCount"] as? Int == snapshot.count && (raw["latestPhotoID"] as? String) == snapshot.latestID
+    }
+
+    private func hasRequestedPreviews(_ raw: [String: Any], limit: Int, snapshot: (count: Int, latestID: String?)?) -> Bool {
+        if raw["previewsIncluded"] as? Bool == true { return true }
+        guard limit == 1, let snapshot else { return false }
+        if snapshot.count == 0 { return true }
+        let photos = raw["photos"] as? [[String: Any]] ?? []
+        return photos.first?["id"] as? String == snapshot.latestID
+    }
+
+    private func photosComplete(_ raw: [String: Any]) -> Bool {
+        raw["previewsIncluded"] as? Bool == true
     }
 
     private func save(_ raw: [String: Any], day: String) throws {
@@ -290,7 +345,7 @@ final class ResourceConnections {
         }
     }
 
-    private func photosForDay(start: Date, end: Date, limit: Int, offset: Int = 0, reusable: [[String: Any]] = []) async -> (items: [[String: Any]], totalCount: Int) {
+    private func photosForDay(start: Date, end: Date, limit: Int, offset: Int = 0, reusable: [[String: Any]] = [], analyzeVisuals: Bool = true) async -> (items: [[String: Any]], totalCount: Int) {
         let countOptions = PHFetchOptions()
         countOptions.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate < %@", start as NSDate, end as NSDate)
         let totalCount = PHAsset.fetchAssets(with: countOptions).count
@@ -311,7 +366,8 @@ final class ResourceConnections {
             guard let data = await thumbnailData(for: asset),
                   let date = asset.creationDate else { continue }
             let clues: String?
-            if let cached = visualCache[asset.localIdentifier], cached.0 == asset.modificationDate { clues = cached.1 }
+            if !analyzeVisuals { clues = nil }
+            else if let cached = visualCache[asset.localIdentifier], cached.0 == asset.modificationDate { clues = cached.1 }
             else {
                 clues = await Task.detached(priority: .utility) {
                     try? OnDeviceVisualAnalyzer().analyze(imageData: data)
@@ -333,7 +389,10 @@ final class ResourceConnections {
     private func thumbnailData(for asset: PHAsset) async -> Data? {
         await withCheckedContinuation { continuation in
             let options = PHImageRequestOptions()
-            options.deliveryMode = .highQualityFormat
+            // Opportunistic delivery gives us a fast, usable rendition while an
+            // iCloud original is still downloading. Keep it as a fallback, but
+            // prefer the final quality rendition if PhotoKit provides one.
+            options.deliveryMode = .opportunistic
             options.resizeMode = .fast
             options.isNetworkAccessAllowed = true // Allows a small rendition to load from iCloud when needed.
             let gate = PhotoPreviewReply(continuation)
@@ -341,7 +400,7 @@ final class ResourceConnections {
                                                   targetSize: CGSize(width: 240, height: 240),
                                                   contentMode: .aspectFit,
                                                   options: options) { image, info in
-                if (info?[PHImageResultIsDegradedKey] as? Bool) == true { return }
+                let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) == true
                 #if os(macOS)
                 let cgImage = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
                 #else
@@ -353,9 +412,15 @@ final class ResourceConnections {
                     gate.finish(nil); return
                 }
                 CGImageDestinationAddImage(destination, cgImage, [kCGImageDestinationLossyCompressionQuality: 0.72] as CFDictionary)
-                gate.finish(CGImageDestinationFinalize(destination) ? output as Data : nil)
+                guard CGImageDestinationFinalize(destination) else {
+                    if !isDegraded { gate.finish(nil) }
+                    return
+                }
+                let data = output as Data
+                if isDegraded { gate.storeFallback(data) }
+                else { gate.finish(data) }
             }
-            DispatchQueue.global().asyncAfter(deadline: .now() + 6) {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 20) {
                 if gate.finish(nil) { PHImageManager.default().cancelImageRequest(requestID) }
             }
         }
@@ -366,12 +431,20 @@ final class ResourceConnections {
 private final class PhotoPreviewReply: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Data?, Never>?
+    private var fallbackData: Data?
     init(_ continuation: CheckedContinuation<Data?, Never>) { self.continuation = continuation }
+    func storeFallback(_ data: Data) {
+        lock.lock()
+        if continuation != nil { fallbackData = data }
+        lock.unlock()
+    }
     @discardableResult func finish(_ data: Data?) -> Bool {
         lock.lock()
         let reply = continuation; continuation = nil
+        let result = data ?? fallbackData
+        fallbackData = nil
         lock.unlock()
-        reply?.resume(returning: data)
+        reply?.resume(returning: result)
         return reply != nil
     }
 }

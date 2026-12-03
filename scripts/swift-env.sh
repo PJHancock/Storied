@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
-export CLANG_MODULE_CACHE_PATH="${TMPDIR:-/private/tmp}/memory-catcher-3-clang"
-export SWIFTPM_MODULECACHE_OVERRIDE="${TMPDIR:-/private/tmp}/memory-catcher-3-swift"
+export CLANG_MODULE_CACHE_PATH="${TMPDIR:-/private/tmp}/storied-clang"
+export SWIFTPM_MODULECACHE_OVERRIDE="${TMPDIR:-/private/tmp}/storied-swift"
 task_developer_dir="$(xcode-select -p)"
 if [[ "$task_developer_dir" == *CommandLineTools && -d "$task_developer_dir/SDKs/MacOSX26.5.sdk" ]]; then
     task_sdk="$task_developer_dir/SDKs/MacOSX26.5.sdk"

@@ -86,7 +86,7 @@ public enum JournalBackup {
         }
         let manifest = Manifest(format: format, version: 1, createdAt: ISO8601DateFormatter().string(from: Date()), files: files)
         try JSONEncoder().encode(manifest).write(to: staging.appendingPathComponent("manifest.json"), options: .atomic)
-        let destination = finalURL(in: destinationParent, prefix: "Memory Catcher Backup")
+        let destination = finalURL(in: destinationParent, prefix: "Storied Backup")
         try fm.moveItem(at: staging, to: destination)
         return Result(url: destination, mediaCount: assets.count)
     }
@@ -137,15 +137,15 @@ public enum JournalBackup {
                   asset.contentDigest == nil || file.sha256 == asset.contentDigest else { throw ServiceError("backup", "A restored attachment does not match its journal record.") }
         }
         try Data("memory-catcher-restored-v1".utf8).write(to: staging.appendingPathComponent("restore.receipt"), options: .atomic)
-        let destination = finalURL(in: destinationParent, prefix: "Memory Catcher Restored Journal")
+        let destination = finalURL(in: destinationParent, prefix: "Storied Restored Journal")
         try fm.moveItem(at: staging, to: destination)
         return Result(url: destination, mediaCount: assets.count)
     }
     public static func validateRestored(_ directory: URL) throws {
         let receipt = directory.appendingPathComponent("restore.receipt")
         try regular(receipt)
-        guard (try receipt.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) <= 128 else { throw ServiceError("backup", "Choose a restored Memory Catcher journal folder.") }
-        guard (try? String(contentsOf: receipt, encoding: .utf8)) == "memory-catcher-restored-v1" else { throw ServiceError("backup", "Choose a restored Memory Catcher journal folder.") }
+        guard (try receipt.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) <= 128 else { throw ServiceError("backup", "Choose a restored Storied journal folder.") }
+        guard (try? String(contentsOf: receipt, encoding: .utf8)) == "memory-catcher-restored-v1" else { throw ServiceError("backup", "Choose a restored Storied journal folder.") }
         try inspectDatabase(directory.appendingPathComponent("journal.sqlite"))
         let assets: [MediaAsset] = try { let store = try JournalStore(directory: directory); return try store.mediaAssets() }()
         let names = try mediaNames(assets)

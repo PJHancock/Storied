@@ -75,6 +75,7 @@ export type Methods = {
   'journal.setAnniversaryHidden': { params: { day: string; hidden: boolean }; result: string[] };
   'resources.status': { params: Record<string, never>; result: ResourceStatus };
   'resources.setEnabled': { params: { resource: 'photos' | 'calendar'; enabled: boolean }; result: ResourceStatus };
+  'resources.manageLimitedPhotos': { params: Record<string, never>; result: ResourceStatus };
   'resources.day': { params: { day: string; previewLimit?: number }; result: { photos: DayPhoto[]; photoCount: number; events: CalendarEvent[]; photosAccess: string; calendarAccess: string; headlinePhotoID: string|null; weatherHidden: boolean } };
   'resources.syncBatch': { params: {day:string;offset:number}; result: {nextOffset:number;hasMore:boolean;photoCount:number;loadedCount:number} };
   'resources.sync': { params: {days:string[]}; result: {syncedDays:number; syncedAt:string} };

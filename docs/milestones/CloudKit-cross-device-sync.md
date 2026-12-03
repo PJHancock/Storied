@@ -36,4 +36,4 @@ Sync user-authored text entries and drafts, uploaded original media and its meta
 
 ## Current provisioning evidence
 
-The app project has placeholder bundle identifiers (`org.example.MemoryCatcher3` and `org.example.MemoryCatcher3.Development`), no Apple Development team, no CloudKit container, and no iCloud entitlements. The macOS packaging script ad-hoc signs the development app. Those artifacts cannot authenticate to a private CloudKit database. CloudKit runtime sync and two-device behavior therefore cannot be verified until the project is registered and signed under the user's Apple Developer team.
+The iOS project uses `com.prestonhancock.storied`; the development Mac package uses `com.prestonhancock.storied.development`. No Apple Development team, CloudKit container, or iCloud entitlements are configured. The macOS packaging script ad-hoc signs the development app. Those artifacts cannot authenticate to a private CloudKit database. CloudKit runtime sync and two-device behavior therefore cannot be verified until the project is registered and signed under the user's Apple Developer team.

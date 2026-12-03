@@ -1,10 +1,10 @@
-# Final Project 3 implementation plan
+# Storied implementation plan
 
 Prepared November 12, 2026. Status: permanent Final-Project-3 workspace created. Mac text-journal foundation is implemented and evaluated; iPhone scaffolding exists but device/toolchain gates remain. See reports/STATUS.md.
 
 ## Product and architecture decision
 
-Build Memory Catcher with the React scrapbook interface inside native Swift WKWebView shells for iPhone and Mac. Use a native journal service for storage, media, Apple Photos, calendar integration, weather and AI. Start with a Mac vertical slice and validate the same interface on iPhone early. React remains the presentation layer; a standard browser preview uses an explicitly separate fixture or browser adapter.
+Build Storied with the React scrapbook interface inside native Swift WKWebView shells for iPhone and Mac. Use a native journal service for storage, media, Apple Photos, calendar integration, weather and AI. Start with a Mac vertical slice and validate the same interface on iPhone early. React remains the presentation layer; a standard browser preview uses an explicitly separate fixture or browser adapter.
 
 The initial release is a private, local-first Apple app. A hosted backend, public account system, paid AI provider and cross-device synchronization are optional later phases. Native integration does not make iOS background execution continuous. Cross-device sync is planned as an opt-in CloudKit private-database layer over per-device SQLite; never sync a live SQLite/WAL file through iCloud Drive. See `docs/milestones/CloudKit-cross-device-sync.md` for scope, conflict rules and provisioning gates.
 
@@ -29,7 +29,7 @@ Final-Project-3/
   IMPLEMENTATION-PLAN.md
   apps/web/                   React, TypeScript, Vite, scrapbook UI
   apps/apple/                 Shared Swift host and platform entry points
-    MemoryCatcher.xcodeproj/  iPhone and Mac targets
+    Storied.xcodeproj/       iPhone and Mac targets
   packages/contracts/         Versioned JSON schemas and generated TS/Swift DTOs
   packages/JournalKit/        Audited native domain/storage/AI/vision/weather
   packages/JournalServices/   Native coordinator, permissions, jobs, OAuth
@@ -117,6 +117,8 @@ Every phase follows plan, implement, evaluate. Record commands, fixture identity
 | 6 Optional model service | Explicit Mac provider configuration and task routing | Capability probe, synthetic inference, cancellation, unavailable-host recovery, invalid-output rejection and measured cost/resource profile; no surprise network fallback |
 | 7 Parity and migration | Recaps, layout editing, archive import adapters, retained corrections and source links; date-aware past-journal import | Import journal text into matching historical days using explicit dates, then show already-authorized Photos and Calendar context for those days. Uncertain dates require review. Evaluate only with disposable synthetic archives and vaults; see [Past journal import](docs/milestones/Past-journal-import.md). Also verify restart/export/restore, long text with/without photos, keyboard, VoiceOver and phone large-text review; user reviews a concrete candidate before cutover. |
 | 8 Optional extensions | WidgetKit, Share extension, scheduled backend sync, cross-device storage, and an AI memory interviewer | CloudKit private-database sync is selected for same-Apple-Account devices. It still requires registered bundle IDs, a configured container, signing entitlements, conflict/tombstone handling and two-device evaluation. The planned interviewer asks optional follow-up questions about a user-selected photo or calendar event and never saves answers without review. See the CloudKit and [AI Memory Interviewer](docs/milestones/AI-memory-interviewer.md) milestone documents. |
+
+For the first usable iPhone cut, prioritize the phase 1 text journal: Week/Day navigation, native SQLite create/edit/delete, durable drafts, and plain text search. Defer connected media capture, Photos/Calendar, weather, AI, backup and CloudKit from the phone acceptance checklist until that core slice builds, installs and passes restart/keyboard smoke checks on an iPhone. Continue to show deferred capabilities as unavailable or not configured; do not imply they work because their shared interface or Mac service exists.
 
 Preserve transcript corrections, per-memory AI control, summaries/recaps, search filters and original-source navigation when porting. Maintain a feature matrix rather than claiming parity from similar screenshots. Widget support stays on the roadmap and should use an app-group snapshot of approved display data when implemented. The AI memory interviewer is a future optional extension; see its milestone for behavior, privacy boundaries and acceptance gates.
 

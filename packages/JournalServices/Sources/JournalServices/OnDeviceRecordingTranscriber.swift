@@ -34,16 +34,17 @@ import Foundation
             export.outputURL = segment; export.outputFileType = .m4a
             export.timeRange = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), duration: CMTime(seconds: min(30, duration-start), preferredTimescale: 600))
             let gate = SpeechGate<Void>()
+            let exportHandle = ExportHandle(export)
             try await withTaskCancellationHandler(operation: {
                 try await withCheckedThrowingContinuation { continuation in
                     gate.begin(continuation)
                     export.exportAsynchronously {
-                        if export.status == .completed { gate.finish(.success(())) }
+                        if exportHandle.session.status == .completed { gate.finish(.success(())) }
                         else { gate.finish(.failure(ServiceError("speechAudio", "Could not extract recording audio. Original retained."))) }
                     }
-                    DispatchQueue.global().asyncAfter(deadline: .now()+45) { gate.finish(.failure(ServiceError("timeout", "Audio extraction timed out."))); export.cancelExport() }
+                    DispatchQueue.global().asyncAfter(deadline: .now()+45) { gate.finish(.failure(ServiceError("timeout", "Audio extraction timed out."))); exportHandle.session.cancelExport() }
                 }
-            }, onCancel: { gate.finish(.failure(CancellationError())); export.cancelExport() })
+            }, onCancel: { gate.finish(.failure(CancellationError())); exportHandle.session.cancelExport() })
             try Task.checkCancellation()
             let text = try await recognize(segment, recognizer: recognizer)
             parts.append(text)
@@ -76,6 +77,12 @@ import Foundation
             }
         }, onCancel: { gate.finish(.failure(CancellationError())); gate.cancel() })
     }
+}
+// AVFoundation supports cancellation and completion from arbitrary queues; the
+// session is configured before the handle is shared and is never reconfigured.
+private final class ExportHandle: @unchecked Sendable {
+    let session: AVAssetExportSession
+    init(_ session: AVAssetExportSession) { self.session = session }
 }
 private final class SpeechGate<T>: @unchecked Sendable {
     private let lock = NSLock()

@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {call,isNative} from './bridge';
 import {transcribeRecording} from './speech';
 import {analyzeVisualMemory} from './visuals';

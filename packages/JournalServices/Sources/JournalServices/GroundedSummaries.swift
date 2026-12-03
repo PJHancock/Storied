@@ -59,7 +59,12 @@ public struct AppleSummaryProvider: SummaryProvider {
             """)
             struct IndexedEvidence: Encodable { let evidenceIndex: Int; let source: SummaryEvidence }
             let data = try JSONEncoder().encode(evidence.enumerated().map { IndexedEvidence(evidenceIndex: $0.offset, source: $0.element) })
-            let response = try await session.respond(to: "Each source has an explicit ZERO-BASED evidenceIndex. Use those exact values for citations. Include at least one original account or user_media source whenever provided. Evidence:\n" + String(decoding: data, as: UTF8.self), schema: try GenerationSchema(root: root, dependencies: []), options: GenerationOptions(sampling: .greedy, maximumResponseTokens: 400))
+            #if compiler(>=6.4)
+            let options = GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 400)
+            #else
+            let options = GenerationOptions(sampling: .greedy, maximumResponseTokens: 400)
+            #endif
+            let response = try await session.respond(to: "Each source has an explicit ZERO-BASED evidenceIndex. Use those exact values for citations. Include at least one original account or user_media source whenever provided. Evidence:\n" + String(decoding: data, as: UTF8.self), schema: try GenerationSchema(root: root, dependencies: []), options: options)
             try Task.checkCancellation()
             struct Output: Decodable { let title: String; let detail: String; let evidenceIndices: [Int] }
             let output = try JSONDecoder().decode(Output.self, from: Data(response.content.jsonString.utf8))

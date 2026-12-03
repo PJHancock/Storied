@@ -1,7 +1,21 @@
 import { VERSION, type Methods } from '../../../packages/contracts/bridge.ts';
 declare global { interface Window { webkit?: { messageHandlers?: { journal?: { postMessage: (request: unknown) => Promise<unknown> } } } } }
 export const isNative = () => Boolean(window.webkit?.messageHandlers?.journal);
-export async function call<K extends keyof Methods>(method: K, params: Methods[K]['params']): Promise<Methods[K]['result']> {
+const pendingDayReads = new Map<string, Promise<Methods['resources.day']['result']>>();
+export function call<K extends keyof Methods>(method: K, params: Methods[K]['params']): Promise<Methods[K]['result']> {
+  if (method === 'resources.day') {
+    const dayParams = params as Methods['resources.day']['params'];
+    const key = JSON.stringify(dayParams);
+    const existing = pendingDayReads.get(key);
+    if (existing) return existing as Promise<Methods[K]['result']>;
+    const request = callNative(method, params) as Promise<Methods['resources.day']['result']>;
+    pendingDayReads.set(key, request);
+    void request.finally(() => { if (pendingDayReads.get(key) === request) pendingDayReads.delete(key); }).catch(() => {});
+    return request as Promise<Methods[K]['result']>;
+  }
+  return callNative(method, params);
+}
+async function callNative<K extends keyof Methods>(method: K, params: Methods[K]['params']): Promise<Methods[K]['result']> {
   const native = window.webkit?.messageHandlers?.journal;
   if (!native) {
     if (method === 'system.capabilities') return { storage: 'browser-preview', contractVersion: VERSION, media: false, photos: false, calendar: false, weather: false, ai: false, crossDeviceSync: {provider:'CloudKit',state:'not-configured',message:'CloudKit sync is available only in a provisioned native app.'}, message: 'Browser preview only. Open the native app to save memories.' } as Methods[K]['result'];
@@ -12,7 +26,7 @@ export async function call<K extends keyof Methods>(method: K, params: Methods[K
     if (method === 'resources.day') return {photos:[],photoCount:0,events:[],photosAccess:'unavailable',calendarAccess:'unavailable',weatherHidden:false} as unknown as Methods[K]['result'];
     if (method === 'media.list') return [] as unknown as Methods[K]['result'];
     if (method === 'search.query') return {hits:[],semanticAvailable:false} as Methods[K]['result'];
-    throw new Error('Saving requires the native Memory Catcher 3 app.');
+    throw new Error('Saving requires the Storied app.');
   }
   const requestId = crypto.randomUUID();
   let timer: ReturnType<typeof setTimeout>;

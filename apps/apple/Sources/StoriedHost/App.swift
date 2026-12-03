@@ -2,19 +2,24 @@ import SwiftUI
 import WebKit
 import JournalServices
 import CoreFoundation
+#if os(iOS)
+import UIKit
+import Photos
+import PhotosUI
+#endif
 #if os(macOS)
 import AppKit
 import UniformTypeIdentifiers
 #endif
 
-@main struct MemoryCatcherApp: App {
+@main struct StoriedApp: App {
     var body: some Scene {
         #if os(macOS)
         WindowGroup {
-                if Bundle.main.object(forInfoDictionaryKey: "MemoryCatcherDevelopmentDiagnostics") as? Bool == true { ModelDiagnosticsView() }
+                if Bundle.main.object(forInfoDictionaryKey: "StoriedDevelopmentDiagnostics") as? Bool == true { ModelDiagnosticsView() }
                 else { JournalHost().frame(minWidth: 320, minHeight: 640) }
             }
-            .defaultSize(width: CGFloat((Bundle.main.object(forInfoDictionaryKey: "MemoryCatcherDevelopmentWidth") as? NSNumber)?.doubleValue ?? 1280), height: 900)
+            .defaultSize(width: CGFloat((Bundle.main.object(forInfoDictionaryKey: "StoriedDevelopmentWidth") as? NSNumber)?.doubleValue ?? 1280), height: 900)
         #else
         WindowGroup { JournalHost() }
         #endif
@@ -25,7 +30,7 @@ struct JournalHost: View {
     @State private var error: String?
     var body: some View {
         Group {
-            if let error { VStack(spacing: 20) { Text("Could not open Memory Catcher").font(.headline); Text(error).textSelection(.enabled); Button("Try again") { self.error = nil } }.padding() }
+            if let error { VStack(spacing: 20) { Text("Could not open Storied").font(.headline); Text(error).textSelection(.enabled); Button("Try again") { self.error = nil } }.padding() }
             else { WebJournal(failed: { error = $0 }) }
         }
     }
@@ -103,7 +108,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         guard policy.permits(frame: message.frameInfo.request.url, document: message.webView?.url, isMainFrame: message.frameInfo.isMainFrame) else { replyHandler(nil, "Untrusted bridge caller."); return }
         if let input = message.body as? [String: Any], let method = input["method"] as? String,
-           ["backup.openFolder", "backup.status", "backup.export", "backup.restore", "backup.openRestored", "summary.sources", "resources.needsSync", "summary.cancelAll", "weather.cache.get", "weather.cache.save", "summary.start", "summary.status", "summary.cancel", "openai.status", "openai.configure", "openai.setEnabled", "openai.setVisualEnabled", "openai.remove", "resources.status", "resources.setEnabled", "resources.day", "resources.sync", "resources.syncBatch", "resources.hideItem", "resources.setHeadlinePhoto", "media.list", "media.begin", "media.append", "media.finish", "media.cancel", "media.preview", "media.read", "media.delete", "media.move", "media.setAI", "media.updateTranscript", "visual.start", "visual.status", "visual.cancel", "speech.start", "speech.status", "speech.cancel", "dictation.start", "dictation.status", "dictation.stop", "dictation.cancel"].contains(method) {
+           ["backup.openFolder", "backup.status", "backup.export", "backup.restore", "summary.sources", "resources.needsSync", "summary.cancelAll", "weather.cache.get", "weather.cache.save", "summary.start", "summary.status", "summary.cancel", "openai.status", "openai.configure", "openai.setEnabled", "openai.setVisualEnabled", "openai.remove", "resources.status", "resources.setEnabled", "resources.manageLimitedPhotos", "resources.day", "resources.sync", "resources.syncBatch", "resources.hideItem", "resources.setHeadlinePhoto", "media.list", "media.begin", "media.append", "media.finish", "media.cancel", "media.preview", "media.read", "media.delete", "media.move", "media.setAI", "media.updateTranscript", "visual.start", "visual.status", "visual.cancel", "speech.start", "speech.status", "speech.cancel", "dictation.start", "dictation.status", "dictation.stop", "dictation.cancel"].contains(method) {
             guard let version = input["version"] as? NSNumber, CFGetTypeID(version) != CFBooleanGetTypeID(), version.intValue == 1, version.doubleValue == 1,
                   let requestID = input["requestId"] as? String, UUID(uuidString: requestID) != nil,
                   let params = input["params"] as? [String: Any], Set(input.keys) == ["version", "requestId", "method", "params"],
@@ -162,7 +167,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
                         #if os(macOS)
                         guard let folder = await chooseFolder(title: "Choose where to save your journal backup", prompt: "Save backup here") else { result = ["cancelled": true]; break }
                         let accessing = folder.startAccessingSecurityScopedResource(); defer { if accessing { folder.stopAccessingSecurityScopedResource() } }
-                        let temp = FileManager.default.temporaryDirectory.appendingPathComponent("memory-catcher-snapshot-" + UUID().uuidString, isDirectory: true)
+                        let temp = FileManager.default.temporaryDirectory.appendingPathComponent("storied-snapshot-" + UUID().uuidString, isDirectory: true)
                         try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
                         defer { try? FileManager.default.removeItem(at: temp) }
                         try store.snapshotDatabase(to: temp.appendingPathComponent("journal.sqlite"))
@@ -178,7 +183,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
                     case "backup.restore":
                         guard params.isEmpty else { throw ServiceError("invalid", "Unexpected parameters.") }
                         #if os(macOS)
-                        guard let backupFolder = await chooseFolder(title: "Choose a Memory Catcher backup folder", prompt: "Choose backup") else { result = ["cancelled": true]; break }
+                        guard let backupFolder = await chooseFolder(title: "Choose a Storied backup folder", prompt: "Choose backup") else { result = ["cancelled": true]; break }
                         let accessingBackup = backupFolder.startAccessingSecurityScopedResource(); defer { if accessingBackup { backupFolder.stopAccessingSecurityScopedResource() } }
                         guard let targetFolder = await chooseFolder(title: "Choose where to create the restored journal", prompt: "Restore here") else { result = ["cancelled": true]; break }
                         let accessingTarget = targetFolder.startAccessingSecurityScopedResource(); defer { if accessingTarget { targetFolder.stopAccessingSecurityScopedResource() } }
@@ -195,7 +200,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
                     case "backup.openFolder":
                         guard params.isEmpty else { throw ServiceError("invalid", "Unexpected parameters.") }
                         #if os(macOS)
-                        guard let selected = await chooseFolder(title: "Choose a restored Memory Catcher journal", prompt: "Open journal") else { result = ["cancelled": true]; break }
+                        guard let selected = await chooseFolder(title: "Choose a restored Storied journal", prompt: "Open journal") else { result = ["cancelled": true]; break }
                         let accessing = selected.startAccessingSecurityScopedResource(); defer { if accessing { selected.stopAccessingSecurityScopedResource() } }
                         let current = vault.standardizedFileURL.resolvingSymlinksInPath().path
                         guard selected.standardizedFileURL.resolvingSymlinksInPath().path != current else { throw ServiceError("backup", "This journal is already open.") }
@@ -272,6 +277,23 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
                         guard Set(params.keys) == ["resource", "enabled"], let resource = params["resource"] as? String,
                               let enabled = params["enabled"] as? Bool else { throw ServiceError("invalid", "Supply a resource and enabled state.") }
                         result = try await connections.setEnabled(resource: resource, enabled: enabled)
+                    case "resources.manageLimitedPhotos":
+                        guard params.isEmpty else { throw ServiceError("invalid", "Unexpected parameters.") }
+                        #if os(iOS)
+                        guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == .limited,
+                              let webView = message.webView,
+                              var presenter = webView.window?.rootViewController else {
+                            throw ServiceError("photos", "Limited Photos access is not available from this screen.")
+                        }
+                        while let presented = presenter.presentedViewController { presenter = presented }
+                        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                            PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: presenter) { _ in continuation.resume() }
+                        }
+                        connections.notePhotosChanged()
+                        result = try connections.status()
+                        #else
+                        throw ServiceError("photos", "Managing selected Photos items is available on iPhone and iPad.")
+                        #endif
                     case "resources.day":
                         guard let day = params["day"] as? String,
                               (Set(params.keys) == ["day"] || Set(params.keys) == ["day", "previewLimit"]) else { throw ServiceError("invalid", "Supply a journal day.") }
@@ -412,16 +434,29 @@ final class Holder { var bridge: Bridge? }
 func makeJournal(holder: Holder, failed: @escaping (String) -> Void) -> WKWebView {
     let config = WKWebViewConfiguration()
     do {
-        guard let root = Bundle.main.resourceURL?.appendingPathComponent("WebAssets"), FileManager.default.fileExists(atPath: root.appendingPathComponent("index.html").path) else { throw ServiceError("assets", "Bundle the React interface with scripts/package-mac.sh.") }
+        guard let root = Bundle.main.resourceURL?.appendingPathComponent("WebAssets"), FileManager.default.fileExists(atPath: root.appendingPathComponent("index.html").path) else {
+            #if os(iOS)
+            throw ServiceError("assets", "Prepare the iPhone interface with scripts/prepare-ios.sh, then build the Storied scheme in Xcode.")
+            #else
+            throw ServiceError("assets", "Bundle the React interface with scripts/package-mac.sh.")
+            #endif
+        }
         let args = ProcessInfo.processInfo.arguments
         let vault: URL
         if let index = args.firstIndex(of: "--vault"), args.indices.contains(index+1) { vault = URL(fileURLWithPath: args[index+1], isDirectory: true) }
-        else if let development = Bundle.main.object(forInfoDictionaryKey: "MemoryCatcherDevelopmentVault") as? String { vault = URL(fileURLWithPath: development, isDirectory: true) }
+        else if let development = Bundle.main.object(forInfoDictionaryKey: "StoriedDevelopmentVault") as? String { vault = URL(fileURLWithPath: development, isDirectory: true) }
         else { vault = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("MemoryCatcher3", isDirectory: true) }
         let bridge = try Bridge(root: root, vault: vault, failed: failed); holder.bridge = bridge
         config.websiteDataStore = .nonPersistent()
         config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "journal")
         let web = WKWebView(frame: .zero, configuration: config); web.navigationDelegate = bridge; web.uiDelegate = bridge
+        #if os(iOS)
+        // The bundled page owns its safe-area padding so the bottom navigation
+        // stays above the home indicator and the header clears the status bar.
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.scrollView.keyboardDismissMode = .interactive
+        web.scrollView.alwaysBounceVertical = true
+        #endif
         web.loadFileURL(root.appendingPathComponent("index.html"), allowingReadAccessTo: root)
         return web
     } catch { DispatchQueue.main.async { failed(error.localizedDescription) }; return WKWebView(frame: .zero, configuration: config) }

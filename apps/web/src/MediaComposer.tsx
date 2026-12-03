@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {call} from './bridge';
 import {saveMediaFile} from './media';
 import {transcribeRecording} from './speech';
@@ -139,6 +139,5 @@ export default function MediaComposer({day,existingText,allowsAI,disabled,busyCh
     </>}
     {saving&&<button onClick={()=>uploadController.current?.abort()}>Cancel processing</button>}
   </div>{recording==='video'&&<video ref={previewRef} className="capture-preview" muted autoPlay playsInline/>}
-    <p className="small-note">Type above or dictate into your draft. Dictated words appear as they are recognized and are inserted at the cursor or replace selected text. Dictation runs on this device and lasts up to 2 minutes. Photo/video clues use Apple’s on-device image model when supported, with local Vision labels and text recognition as fallback. If OpenAI visual understanding is enabled in Settings, resized uploaded photos or up to three sampled video frames are sent to OpenAI instead. Connected Photos-library images are not sent. Audio/video keep the full original; included recordings can also be transcribed locally for summaries. Audio recordings last up to 15 minutes; video lasts up to 2 minutes.</p>
   </div>;
 }
