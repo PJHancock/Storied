@@ -7,6 +7,17 @@ export function weekDays(anchor: string) {
   return Array.from({ length: 7 }, (_, offset) => { const date = new Date(start); date.setDate(start.getDate() + offset); return localDay(date); });
 }
 export function moveWeek(anchor: string, offset: number) { const date = dateFor(anchor); date.setDate(date.getDate() + offset * 7); return localDay(date); }
+export function originalMemoryStreak(days: Array<{day:string;count:number}>, today: string) {
+  const savedDays = new Set(days.filter(item => item.count > 0).map(item => item.day));
+  const cursor = dateFor(today);
+  if (!savedDays.has(today)) cursor.setDate(cursor.getDate() - 1);
+  let streak = 0;
+  while (savedDays.has(localDay(cursor))) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
 export function weekLabel(days: string[]) {
   const first = dateFor(days[0]), last = dateFor(days[6]);
   return first.toLocaleDateString(undefined, {month:'short',day:'numeric'}) + '–' + last.toLocaleDateString(undefined, {month:first.getMonth()===last.getMonth()?undefined:'short',day:'numeric'});
@@ -25,6 +36,13 @@ export function preview(body: string) {
   const boundary = original.search(/[\n]|[.!?](?:\s|$)/);
   const cut = boundary >= 0 && boundary < 85 ? boundary + (original[boundary] === '\n' ? 0 : 1) : original.length <= 85 ? original.length : Math.max(1, original.lastIndexOf(' ', 78));
   return { title: original.slice(0, cut), detail: original.slice(cut).trim() };
+}
+
+export function photoContextClues(photos: Array<{analysisText?: string; locationLabel?: string}>) {
+  return photos.flatMap(photo => [
+    ...(photo.analysisText?.trim() ? [photo.analysisText.trim()] : []),
+    ...(photo.locationLabel?.trim() ? [`Photo location metadata: ${photo.locationLabel.trim()}`] : []),
+  ]);
 }
 
 function eventHeading(text: string) {
@@ -55,11 +73,11 @@ function firstPersonHeading(text: string) {
   return `I remember: ${eventHeading(text)}`.slice(0,80);
 }
 
-export function highlightEntry<T extends {allowsAI: boolean}>(entries: T[]): T | undefined {
-  return entries.find(entry => entry.allowsAI);
+export function highlightEntry<T>(entries: T[]): T | undefined {
+  return entries.find(entry => (entry as {allowsAI?: boolean}).allowsAI !== false);
 }
 
-type SummaryAccount = {body: string; allowsAI: boolean; transcriptSource?: boolean; visualSource?: boolean; visualText?: string; originalMediaSource?: boolean; mediaKind?: string};
+type SummaryAccount = {body: string; allowsAI?: boolean; transcriptSource?: boolean; visualSource?: boolean; visualText?: string; originalMediaSource?: boolean; mediaKind?: string};
 const memoryInvitations = [
   'Add a memory',
   "Tell this day's story",
@@ -78,7 +96,7 @@ export function memoryInvitationHeading(day = '') {
 /** A bounded, explicitly labeled source preview for devices without a generative model. */
 export function daySummary<T extends SummaryAccount>(entries: T[], _mediaCount = 0,
   context: {day?:string;photos?: number; plans?: string[]; weather?: string; photoClues?: string[]} = {}) {
-  const accounts = entries.filter(entry => entry.allowsAI && entry.body.trim());
+  const accounts = entries.filter(entry => entry.allowsAI !== false && entry.body.trim());
   const seen = new Set<string>();
   const originalAccounts = accounts.filter(entry=>entry.originalMediaSource||!entry.visualSource||entry.transcriptSource);
   const snippets = originalAccounts.flatMap(entry => {
@@ -98,7 +116,9 @@ export function daySummary<T extends SummaryAccount>(entries: T[], _mediaCount =
   });
   const support = [
     ...visualSnippets,
-    ...(context.photoClues ?? []).map(clue=>`My photos may show: ${clue}`),
+    ...(context.photoClues ?? []).map(clue=>clue.startsWith('Photo location metadata: ')
+      ? `A photo's embedded location metadata points to ${clue.slice('Photo location metadata: '.length)}.`
+      : `My photos may show: ${clue}`),
     context.photos ? `I have ${context.photos} connected photo${context.photos===1?'':'s'} for this day.` : '',
     ...(context.plans?.length ? ['I had plans on my calendar, but that does not show whether they happened.'] : []),
     context.weather ? `In my selected city, the weather was ${context.weather}.` : ''
@@ -110,13 +130,18 @@ export function daySummary<T extends SummaryAccount>(entries: T[], _mediaCount =
     const lead=originalAccounts[0];
     if(lead.originalMediaSource&&!lead.transcriptSource&&!lead.visualSource){
       const label=lead.mediaKind==='video'?'video':lead.mediaKind==='audio'?'recording':'file';
-      return {title:`My ${label}`,detail:`I added a ${label} named ${lead.body.match(/named (.+?) has not/)?.[1]??'to this day'}; its contents have not been extracted.`};
+      const name=lead.body.match(/called (.+?) has not/)?.[1];
+      return {title:`My ${label}`,detail:name?`I added ${name} to this day; its contents have not been extracted.`:`I added a ${label} to this day; its contents have not been extracted.`};
     }
     if(lead.originalMediaSource&&lead.visualSource&&!lead.transcriptSource)return {title:`My ${lead.mediaKind??'media'} may show: ${eventHeading(lead.visualText??lead.body)}`.slice(0,80),detail};
     return {title:firstPersonHeading(lead.body),detail};
   }
   const photoClue=context.photoClues?.find(clue=>clue.trim());
   if(photoClue){
+    if(photoClue.startsWith('Photo location metadata: ')){
+      const place=photoClue.slice('Photo location metadata: '.length);
+      return {title:`Photo location · ${place}`.slice(0,80),detail:`A photo's embedded location metadata points to ${place}.`};
+    }
     const title=eventHeading(photoClue);
     return {title:`My photos may show: ${title}`.slice(0,80),detail:`My photos may show: ${photoClue.trim()}`};
   }
@@ -128,7 +153,7 @@ export function daySummary<T extends SummaryAccount>(entries: T[], _mediaCount =
 
 /** Preview across all included days; actual synthesis is provided by the native model. */
 export function weeklySummary<T extends SummaryAccount & {id: string; day: string}>(entries: T[]) {
-  const eligible = entries.filter(entry=>entry.allowsAI && entry.body.trim());
+  const eligible = entries.filter(entry=>entry.allowsAI!==false&&entry.body.trim());
   if(!eligible.length) return undefined;
   const summary = daySummary(eligible)!;
   return {entry:eligible[0],title:'My week in moments',detail:summary.detail};

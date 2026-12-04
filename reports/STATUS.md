@@ -1,3 +1,81 @@
+# Plain-language surprise prompts (2026-12-03)
+
+Changed Surprise Me topics to everyday activities and events—where someone went, who they saw, what they ate, conversations, errands, work or school, and how the day went. Tightened both on-device and OpenAI prompt instructions to ask one short, direct, conversational question and avoid poetic, abstract, or flowery phrasing. Theme-based prompts follow the same plain style.
+
+Evaluation: `swift build --package-path packages/JournalServices` and an iOS Simulator Debug `xcodebuild` passed. Xcode also rebuilt and bundled the web assets. No tests or live model request were run.
+
+# Add Context button copy (2026-12-03)
+
+Changed the Photos and Calendar Add Context actions to read “Share more.” Their existing source-specific context flow is unchanged.
+
+Evaluation: `bash scripts/prepare-ios.sh` and `git diff --check` passed.
+
+# Joined home week navigation (2026-12-03)
+
+Reworked the weekly home header to place a connected Previous / Today / Next control on the same line as “This Week,” with the week date range directly below. Kept the next-week control disabled while viewing the current week and preserved Today navigation. Updated the narrow-screen layout to keep the title and control on one row.
+
+Evaluation: `npm run build`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. No simulator visual review was performed.
+
+# Simplified Add Context dialog (2026-12-03)
+
+Changed the Add Context dialog title to “Add to your memory,” removed the long source explanation, and reduced the prompt action to one “Generate Prompt Ideas” button. Kept the generated suggestion above a single “Your answer” field. Added explicit native dictation controls with live transcription, stop, cancel, and answer insertion at the cursor. Retained a short AI-provider disclosure and Save/Cancel actions.
+
+Evaluation: `npm run build`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. No tests, simulator visual review, microphone permission request, or live dictation was performed.
+
+# Compact Add Memory prompt control (2026-12-03)
+
+Replaced the Add Memory writing inspiration/template panel with one collapsed “Give me a prompt” control. Expanding it offers “Surprise me” for a random prompt or “Choose a theme” with a short topic field. Generated results show the theme and prompt; only the explicit “Insert prompt” action appends the prompt to the unsaved memory draft.
+
+Evaluation: `npm run build`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. No tests or simulator visual review were performed.
+
+# Simplified Your Memories photo groups (2026-12-03)
+
+Kept the photo-group date at the upper left and Add context at the upper right. The Your Memories feed now presents image/video previews without generated photo descriptions, generated count titles, or photo-location labels. Photo location labels remain available to summary context through the separate source path.
+
+Evaluation: `npm run build`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. No tests or personal-library/UI review were performed.
+
+# Photo location context (2026-12-03)
+
+Confirmed connected Apple Photos previews previously used capture dates and visual clues but did not use `PHAsset.location`. Added a separate opt-in in Workshop. When enabled, the native Photos adapter reads only location already embedded in connected photo assets, asks Apple reverse geocoding for a broad locality/region label, and stores/returns only that label (not coordinates). The UI disclosure explains that Apple receives photo coordinates for geocoding. No live device location permission or tracking is requested. Place labels are available to day/week summaries and connected-photo interview context, subject to existing AI-summary consent. The setting defaults off and is disabled until Photos is connected. Uploaded-photo EXIF metadata is not read by this change.
+
+Evaluation: `npm run build`, `swift build` in `apps/apple`, and an iOS Simulator Debug `xcodebuild` succeeded. The first sandboxed Xcode attempt could not access Xcode's SwiftPM cache; the build succeeded after allowing Xcode access to its cache and simulator services. No tests were run, and no personal Photos library or live UI was used for review.
+
+# iPhone glass controls across journal surfaces (2026-12-03)
+
+Confirmed the native iPhone bottom navigation already used SwiftUI Liquid Glass; most WKWebView controls were still opaque. Added a selected-item highlight to the native glass bar and a coordinated translucent, blurred glass treatment for week navigation and sync, calendar controls, day navigation, settings actions/info buttons, and transient drawers. Kept reading cards and journal text surfaces opaque for legibility; primary save actions retain a solid forest fill. Older iOS keeps its native material fallback and the web controls use the same restrained frosted styling.
+
+Evaluation: `npm run build`, `bash scripts/prepare-ios.sh`, `git diff --check`, and an iOS 27.2 simulator Debug build passed. Installed and launched on the empty “Storied Synthetic Review” iPhone 18 Pro simulator and visually inspected the loaded weekly page screenshot; the glass navigation and week controls rendered. Calendar, day, and settings screens were not visually inspected. No personal journal or library access was used.
+
+# Workshop info controls and compact location (2026-12-03)
+
+Standardized Workshop features as compact cards with concise actions and a pressable info control that expands details on demand. Added info disclosures for Photos, Calendar, Weather, OpenAI, summary style, backup/restore, and cross-device sync. Reduced the weather location input to a fixed 155 px width with a mobile-safe maximum; summary preferences now open only when requested. Kept backup actions available in the Mac app.
+
+Evaluation: `npm run build`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. Xcode web assets were refreshed. No simulator or device visual review was performed.
+
+# Compact settings rows and info disclosures (2026-12-03)
+
+Standardized Workshop features as compact cards with concise actions and a pressable info control that expands details on demand. Added info disclosures for Photos, Calendar, Weather, OpenAI, summary style, backup/restore, and cross-device sync. Reduced the weather location input to a fixed compact width with a mobile-safe maximum; summary preferences now open only when requested. Kept backup actions available in the Mac app.
+
+Evaluation: `npm run build`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. Xcode web assets were refreshed. No simulator or device visual review was performed.
+
+# Workshop settings cleanup (2026-12-03)
+
+Simplified Workshop connections to one Connect/Disconnect button each for Photos and Calendar, plus a city field and Set location action without explanatory success copy. Removed the settings-only week sync button and integration details, removed OpenAI summary/visual toggles and their explanations while retaining API-key setup, and removed the People & Events editing interface and Writing & Memory Help panel. Kept the concise summary-style preference editor, backup controls, and cross-device sync availability.
+
+Evaluation: `npm run build`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. Xcode web assets were refreshed. No visual simulator/device review was performed. Existing saved People & Events context was not deleted.
+
+# Weekly header cleanup (2026-12-03)
+
+Removed the duplicate Search and Workshop controls from the weekly home header; they remain in the persistent bottom navigation. Reworked the header as a two-column layout with the week range on the left and week navigation on the upper right. The date text can wrap in its own column, so the Today control keeps a stable position regardless of the date-range label length.
+
+Evaluation: `npm run build`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. The Xcode-bundled web assets were refreshed. No simulator or physical-device visual review was performed.
+
+# Storied identity and local Mac review (2026-12-02)
+
+Confirmed the iOS Debug and Release targets use `com.prestonhancock.storied`. Renamed the active OpenAI Keychain service and preference keys to Storied; the native service can migrate the existing key and enabled settings without exposing the key to React. Changed the default Mac vault path to `~/Library/Application Support/Storied`. Existing data in the old `MemoryCatcher3` folder is left untouched and is not automatically migrated.
+
+Evaluation: `npm run package` passed, including the React production build, Swift build, ad hoc Mac package signing, and signature verification. Opened a separate local review copy with bundle ID `com.prestonhancock.storied.review` and an empty disposable vault. The day page showed the People & events panel removed and the shortened Add to this day composer. A first launch attempt briefly opened the ordinary development app against its existing vault; it was closed without edits or permission changes. Subsequent UI review used the isolated vault and did not enable Photos or Calendar. The local review copy is `.build/Storied Review.app`.
+
 # Week controls and summary placed around the book frame (2026-12-02)
 
 Moved week navigation to a centered control immediately above the book. The week title now sits in the left page header; Sync week and Edit spread sit in the right page header. The center gutter spans from those headers through the full day spread, and the weekly summary now follows below the book frame. Kept the same placement responsive on phone and Mac widths.
@@ -763,3 +841,394 @@ Removed the Edit spread button and weekly editor popover from the week view, alo
 
 Evaluation: `bash scripts/prepare-ios.sh` passed, including the TypeScript and production web build, and all 29 web tests passed. The updated iOS assets have been prepared; Xcode must rebuild and install the app for the change to appear on a phone. No synthetic-vault UI review or device install was performed, and no personal journal or library permissions were accessed.
 
+# Book cover and page edges (2026-12-02)
+
+Refined the weekly spread with a forest-green cover, layered paper edges, warm facing leaves and a shaded central fold. Colored day sheets and existing controls remain in the spread, including the two-page phone layout. The external Superdesign CLI preflight did not complete in the network-restricted session; the implementation was made in the existing stylesheet.
+
+Evaluation: `npm run package` and `bash scripts/prepare-ios.sh` passed, rebuilding the signed Mac app and refreshing the iOS web assets. SwiftPM reported existing cache and build-system warnings. No synthetic-vault visual review, simulator launch or physical-device installation was performed; page edges, photographs, long text and narrow-screen fit remain visually unverified. No personal journal or library permission was accessed.
+
+# Extra photo corner prints (2026-12-02)
+
+Moved additional day photos visually after the day text and aligned them to the lower corner as small, slightly tilted prints. The extra-photo group remains in normal layout flow to reserve space for text and neighboring days, keeps source-date attribution, and adapts its size for phones.
+
+Evaluation: `npm run package`, `bash scripts/prepare-ios.sh`, and all 29 web tests passed. SwiftPM emitted existing cache and build-system warnings. No synthetic-vault visual review or physical-device installation was performed, so actual fit with multiple photos, long text and narrow screens remains unverified. No personal journal or library permissions were accessed.
+
+# Lead photos as corner prints (2026-12-02)
+
+Changed weekly lead and highlight photos to modest, tilted prints aligned to the day card's lower corner after the text. Photo elements remain in normal flow and preserve the full image. Weekly display uses the corner treatment for existing placement and size overrides; saved settings themselves are retained.
+
+Evaluation: `npm run package` and `bash scripts/prepare-ios.sh` passed, rebuilding the signed Mac app and refreshing iOS assets. SwiftPM emitted existing cache and build-system warnings. No synthetic-vault visual review or physical-device installation was performed; actual fit for multiple photos, video badges, long text and narrow pages remains unverified. No personal journal or library permissions were accessed.
+
+# Hide generic title on single-photo headlines (2026-12-03)
+
+Weekly headline days with exactly one visible photo no longer show the automatic “My day in photos” title. Explicitly saved titles and more specific generated titles remain visible.
+
+Evaluation: `npm run package` passed and rebuilt the signed Mac app. The packaged JavaScript hash matches the production build, `codesign --verify --deep --strict .build/Storied.app` passed, and `git diff --check` passed. SwiftPM emitted existing read-only cache and deprecated build-system warnings. No tests or visual review were run.
+
+# Current week future-day divider (2026-12-03)
+
+Added a subtle accessible rule between today and the following future day when they are adjacent in the current week's displayed order, including when the boundary falls between the book pages. Other weeks and reordered nonadjacent days do not receive a misleading divider.
+
+Evaluation: `npm run package` and `bash scripts/prepare-ios.sh` passed. SwiftPM emitted existing cache and deprecated build-system warnings. No synthetic-vault visual review, simulator launch, or device review was performed; the divider's rendered position remains visually unverified. No personal journal or library permissions were accessed.
+
+# Journal themed navigation icons (2026-12-03)
+
+Replaced the generic Find, Add, Review, and Workshop rail icons with custom forest-green, ivory, and gold illustrations that match the Week journal icon. Other uses of the existing search, plus, calendar, and settings icons are unchanged.
+
+Evaluation: `npm run build` passed, including TypeScript checking and the Vite production build. `git diff --check` passed. No tests or visual review were run.
+
+# Photo descriptions at the bottom of day cards (2026-12-03)
+
+Moved day-card descriptions below the scrapbook photo prints. Photo-led cards now retain their descriptive blurb as a caption below the image, including when the generic single-photo title is hidden. Removed the completed-summary attribution/status line from the individual day header; weekly progress messaging remains available.
+
+Evaluation: `npm run build` and `bash scripts/prepare-ios.sh` passed, including TypeScript checking, Vite production builds and refreshing the iOS bundled web assets. `git diff --check` passed. No synthetic-vault UI review, simulator launch or physical-device review was performed; actual caption fit remains visually unverified. No journal or personal library permission was accessed.
+
+
+# Photo and summary side-by-side day cards (2026-12-03)
+
+Changed photo-led weekly day cards to pair the lead photo with its summary in two columns, alternating the photo between the left and right edge. Additional photos remain in a strip below. The photo keeps a larger scrapbook-print treatment, and the layout narrows for phone widths while respecting forced-colors mode.
+
+Evaluation: `npm run build`, `npm run package`, and `bash scripts/prepare-ios.sh` passed. The signed Mac app and bundled iOS web assets were refreshed. SwiftPM emitted existing read-only cache and deprecated build-system warnings. No synthetic-vault UI review, simulator launch, or physical-device review was performed; rendered fit remains visually unverified. No personal journal or library permission was accessed.
+
+# Weekly journal timeline (2026-12-03)
+
+Implemented the user-approved Superdesign direction: weekly summary above a chronological list of days, up to four date-associated photo or video previews with daily summaries, week navigation, search and Workshop, and a floating Add memory action. A day opens its original memories and media. Native storage remains authoritative. The current working source was archived in `.backups/storied-working-2026-12-03.tar.gz` before redesign.
+
+Evaluation: `npm run package`, `bash scripts/prepare-ios.sh`, all 29 existing web tests, and `git diff --check` passed. SwiftPM emitted existing user-cache and deprecated build-system warnings. The synthetic browser review could not run because the browser access host was unavailable; visual layout, interactions, and physical-device behavior remain unverified. No personal journal or library permissions were accessed.
+
+# Daylight-inspired weekly journal (2026-12-03)
+
+Adapted the supplied Daylight reference to the existing weekly view with a soft ivory surface, forest green headings, a decorative landscape, rounded summary and timeline cards, and a connected line of daily entries. The weekly summary, date navigation, actual media previews, search, Workshop and Add memory remain connected to existing Storied actions and native data. The reference's location and health collection claims were not introduced.
+
+Evaluation: `npm run package`, `bash scripts/prepare-ios.sh`, all 29 existing web tests and `git diff --check` passed. SwiftPM emitted its existing cache and deprecated build-system warnings. Interactive synthetic-vault visual review and physical-device review were not performed; the browser host was unavailable in the preceding preview attempt. No personal journal or library permissions were accessed.
+
+# Consistent journal theme and home image (2026-12-03)
+
+Extended the home page's ivory, forest and soft green styling to the journal reader, memory composer, Workshop, navigation, search and review drawers, controls, and cards. Replaced the simple sunset graphic with a locally bundled generated still-life image of a journal, pen and eucalyptus. The image and fonts require no external network at runtime.
+
+Evaluation: `npm run package`, `bash scripts/prepare-ios.sh`, all 29 existing web tests, and `git diff --check` passed; the image is present in the production web assets. SwiftPM reported existing cache and deprecated build-system warnings. Synthetic-vault visual review and device review remain unperformed; the browser host was unavailable during the preceding review attempt. No personal journal or library permissions were accessed.
+
+# iPhone calendar and glass navigation (2026-12-03)
+
+Implemented the approved iPhone direction in the existing React/native architecture: a month calendar marks days containing saved journal entries and opens past or current dates; the day view returns to its originating journal or calendar and places originals and media before the composer. On iPhone, a SwiftUI navigation bar uses native Liquid Glass on iOS 26 or later and regular system material on older versions. Navigation commands reach the existing trusted bundled page, which reports the active page and editing/modal state. The existing search, settings, Add drawer, summary sources and authoritative native storage remain in use. Calendar photo thumbnails are not included in this slice.
+
+Evaluation: `npm run test:web` passed all 29 existing tests, `git diff --check` passed, and an iOS 27.2 simulator Debug build succeeded with signing disabled. The final build installed and launched on a newly created empty iPhone 18 Pro simulator (Storied Synthetic Review); simulator UI access was unavailable through the computer-use host, so navigation, glass rendering, keyboard, VoiceOver, data editing, media playback and interaction have not been visually evaluated. No personal journal or library permissions were accessed; physical-device signing and installation remain unverified. No phase completion is claimed.
+
+# Calendar-first opening page (2026-12-03)
+
+Replaced the welcome quote panel with a seven-day journal calendar. It marks saved days, days with no memories, upcoming days, and the current day; selecting a date scrolls to its journal entry. While the week loads, dates show a checking state instead of an incorrect empty state. Reused the bundled forest-green journal still life in the calendar panel, removed the unused welcome-image styles, and refined the shared app background with quiet forest and paper tones.
+
+Evaluation: `npm run package`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. The signed Mac app and iOS web assets were refreshed; the built CSS matches across the web, Mac, and iOS bundles. SwiftPM emitted existing read-only cache and deprecated build-system warnings. No synthetic-vault visual review, simulator launch, or device review was performed. No personal journal or library permission was accessed.
+
+# Settings and Search spacing with date filters (2026-12-03)
+
+Reworked Settings spacing into consistently padded cards and simplified its page and navigation title. Cleaned the Search drawer into evenly spaced query, scope, range, and result groups. Added Any time, This week, This month, This year, and custom date ranges. Date bounds now travel through the typed bridge and are applied natively before ranking limits, for both semantic results and on-device text-match fallback. Invalid custom ranges are reported without running a query.
+
+Evaluation: `npm run build`, `npm run package`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. SwiftPM emitted existing read-only cache and deprecated build-system warnings. The signed Mac app and iOS web assets were refreshed. No synthetic-vault visual review, simulator launch, or device review was performed. No personal journal or library permission was accessed.
+
+## Individual-day summary and source layout (2026-12-03)
+
+Individual-day pages now omit the generic headline when no day summary or saved title exists. When present, the summary remains at the top, followed by a tighter list of original memories and uploaded originals, then Photos, Calendar and Weather. Empty connected source sections use the compact text “Nothing recorded for this day.” Disconnected Photos and Calendar remain clearly labeled as unavailable. Weather location controls are tucked into a collapsed disclosure so an empty day stays compact, while weather lookup errors remain visible.
+
+Evaluation: `git diff --check` and `npm run build` passed (TypeScript check, Vite production build and asset finalization). No tests were added or run. No synthetic-vault UI review or iPhone simulator review was performed. Full Xcode and the iPhone simulator remain unavailable in the current toolchain, as recorded above; native rendering and device behavior remain unverified. No personal journal, Photos/Calendar permission, or device data was used. No project phase completion is claimed.
+
+# On-demand weather location search (2026-12-03)
+
+Replaced always-visible weather city fields with a `Set new default` action in Settings and a `Change location` action on each day. Pressing either reveals a place search and selectable matches; days inherit the saved default until an explicit day override is chosen, and overrides can return to the default. The native app stores the default place in its SQLite-backed preferences; browser preview retains its separate local preference.
+
+Evaluation: `git diff --check` passed and source references were reviewed. Automated build/tests and visual review were not run in this slice. No personal journal, Photos/Calendar permission, or device data was accessed. No project phase completion is claimed.
+
+# Add and Search as full pages (2026-12-03)
+
+Changed the Add and Search navigation destinations from sliding drawers to full journal pages. The native navigation bridge still selects the `add` and `find` destinations; the web tool rail uses the same pages. Moved the existing memory composer, media capture, consent control, search scope, date-range filters, and results into those page layouts. The separate Review drawer remains available from Calendar.
+
+Evaluation: `npm run build`, `npm run package`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. The signed Mac app and iOS web assets were refreshed. SwiftPM emitted read-only cache and deprecated build-system warnings. No synthetic-vault visual review, simulator launch, or physical-device review was performed. No personal journal or library permission was accessed. No phase completion is claimed.
+
+## User-selectable app color palettes (2026-12-03)
+
+Settings now offers Quiet Grove, Morning Pages, Fireside, and Berry & Paper with named swatches, short descriptions, and an immediate selected state. The choice is stored as an app appearance preference in the bundled web view and applied at the app root so the week, calendar, day, settings, and shared controls use the same palette. High-contrast system colors remain available in forced-colors mode. The default is Quiet Grove; journal data and native storage are unchanged.
+
+Evaluation: `git diff --check` and `npm run build` passed (TypeScript check, Vite production build, and asset finalization). No tests were added or run. No simulator visual review was performed; the full Xcode/device limitation remains as previously recorded. No personal journal or source permission was used. No project phase completion is claimed.
+
+## Home week calendar opens individual days (2026-12-03)
+
+The seven day tiles in the home page’s “Week at a glance” calendar now open the selected date’s individual day page through the existing navigation and draft-save flow. Their accessibility label now describes opening the day page; navigation controls are disabled while the app is busy or page editing is active.
+
+Evaluation: `git diff --check` passed and the changed handler was inspected. `npm run build` was attempted but is currently blocked by TypeScript errors elsewhere in `apps/web/src/App.tsx`: unused page-edit symbols and stale `allowsAI` props/state on two `MediaComposer` instances. Those errors are outside the calendar-tile handler. No tests, personal data, or source permissions were used. No phase completion is claimed.
+
+
+## Higher-contrast color palettes (2026-12-03)
+
+Added Space, Jungle, and Beach palettes to Settings, each with a distinct, more colorful set of swatches and coordinated app-wide theme colors. Palette selection continues to use the existing appearance preference; journal content and native storage are unchanged.
+
+Evaluation: `git diff --check` passed. `npm run build` was attempted but remains blocked by existing TypeScript errors in `App.tsx`: unused `cardStyles` and missing `setPageEditNotice` references. No tests or visual review were performed. No personal journal or source permissions were used. No project phase completion is claimed.
+
+
+## Individual-day edit control and composer title (2026-12-03)
+
+Removed the individual-day “Edit page” control and its editing popover from the day view, including the now-unused toolbar state and day-layout editing controls. The memory composer heading now displays the selected date. Previous and next day navigation remains at the top of the page.
+
+Evaluation: `git diff --check` passed and the affected JSX/CSS was inspected. No build or tests were run; no synthetic-vault visual review, simulator launch, or physical-device review was performed. No personal journal or source permission was accessed. No phase completion is claimed.
+
+## Symbol-only capture actions (2026-12-03)
+
+Replaced the visible “Dictate text”, “Record audio”, “Record video”, and “Upload a file” labels in the Add to this day composer with microphone, waveform, video-camera, and paperclip symbols. The recording controls use stop and close symbols as well. Icon-only controls retain descriptive VoiceOver labels and tooltips, and use circular glass styling on the native iPhone interface. This follows Apple Journal's distinct audio and media actions and Day One's direct media-action pattern.
+
+Evaluation: `git diff --check` and `npm run build` passed (TypeScript check, Vite production build, and asset finalization). No tests were added or run. No simulator visual review was performed; icon clarity at device scale remains unverified. No personal journal or capture permissions were accessed. No project phase completion is claimed.
+
+## Semantic indexing for saved text and media (2026-12-03)
+
+Expanded the local semantic index to cover saved text entries, uploaded-media filenames, transcripts and visual-analysis text, plus cached connected Photos clues and Calendar event text. Search rebuilds missing or stale local vectors, and Find checks older uploaded media and retries missing visual analysis or transcription. Connected Photos previews are analyzed on-device; revoked Photos or Calendar access disables those cached sources in search. On-device speech recognition remains first; when OpenAI summaries are enabled, audio-only recordings up to 25 MB can fall back to OpenAI transcription. Uploaded image/video descriptions continue to use OpenAI only when Image Understanding is enabled; video visual analysis samples up to three frames. Original files remain the authoritative media.
+
+Evaluation: `swift build` passed in `packages/JournalServices` and `apps/apple`; `npm run build` and `git diff --check` passed. No tests or visual review were performed. No personal journal or source permissions were accessed. Remote OpenAI flows were not exercised with a key, and connected-library behavior was not validated against a synthetic vault or device. No project phase completion is claimed.
+
+## AI memory interviewer: first implementation slice (2026-12-03)
+
+Added “Help me remember” on uploaded photos, connected Photos, and connected Calendar events. Interviews use the on-device Foundation Models provider when available; otherwise the app explains that the feature is unavailable. The interviewer asks one question at a time, keeps answers temporary, supports skip/stop/discard and review editing, and only stores the answer-only recollection after explicit save. The native bridge revalidates source access and revision before save; SQLite stores the selected source reference and revision atomically with the new entry. Saved recollections are added to local semantic search. No new permission prompts or hosted AI calls are made in the interview flow.
+
+Evaluation: `npm run build`, `swift build` in `packages/JournalServices`, and `swift build` in `apps/apple` passed; `git diff --check` passed. No automated tests or synthetic-vault acceptance scenarios were run. No personal journal, Photos/Calendar permission, or device data was accessed. The macOS build does not confirm runtime availability of Apple Foundation Models on supported hardware/OS versions; simulator and visual behavior remain unverified. This slice does not claim phase completion.
+
+## Show summary sources only for a substantive day summary (2026-12-03)
+
+The day page now shows “View summary sources” only when the completed summary has detail and the day contains a written memory, uploaded media, or analyzed photo clues. This hides the control for invitation placeholders and count-only photo inventory summaries created from context such as weather plus a photo count.
+
+Evaluation: `npm run build` and `git diff --check` passed. No tests or visual review were run; no personal data or source permissions were accessed.
+
+## Larger photo groups in Your Memories (2026-12-03)
+
+Photo-only groups in the weekly Your Memories feed now use the full card width for one or two images, with Add Context alongside the group date and count. Groups of three or more use a collage with the lead image spanning the larger area. On narrow screens, single-photo groups keep their full-width layout. Add Context is offered only when the group contains an eligible photo.
+
+Evaluation: `npm run build` and `git diff --check` passed. No synthetic-vault visual review was performed; no personal library or permissions were accessed.
+
+## Light, Beige, and Dark app themes (2026-12-03)
+
+Replaced the five colorful palettes with three consistent appearance choices: Light, Beige, and Dark. Updated the shared color tokens and dark-surface controls so the journal views, settings, interview dialog, and summary-source panel follow the selected theme. Theme selection still persists locally. Existing Midnight Library choices migrate to Dark; the previous Sunlit Studio default migrates to Beige, and the remaining legacy color themes migrate to Light.
+
+Evaluation: `npm run build` and `git diff --check` passed. No visual review was run; no external design service or personal data was used.
+
+# Reflection prompts and entry templates (2026-12-03)
+
+Implemented distinct user-authored reflection prompts and entry starter templates. Settings supports create, edit, and delete for custom templates; the Add composer offers built-in examples and saved templates. Selecting a prompt displays it separately and does not change journal content. Applying an entry starter appends it to the unsaved draft; existing saved entries are not modified. Native SQLite owns the custom templates, the bridge validates typed operations, and optimistic revisions protect edits/deletes. SQLite snapshot backups include the new template table. AI summary/model prompts remain a separate code-owned concern.
+
+Evaluation: `npm run build`, `swift build` in `packages/JournalServices`, `npm run package`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. SwiftPM reported read-only cache and deprecated build-system warnings. No tests, synthetic-vault UI review, simulator launch, or physical-device review were performed; native interaction and backup round-trip remain unverified. No personal journal or library permission was accessed. No project phase completion is claimed.
+
+# Fade future dates on the home calendar (2026-12-03)
+
+Added an upcoming-date class independent of the calendar's loading state and reduced those day cards to 70% opacity. Today and past dates are unchanged, and forced-colors mode keeps full opacity for readability.
+
+Evaluation: `npm run build`, `npm run package`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. The Mac app and iOS web assets were refreshed. SwiftPM emitted read-only cache and deprecated build-system warnings. No simulator or device visual review was performed. No personal journal or library permissions were accessed.
+
+## Recently Deleted moved to its own Settings screen (2026-12-03)
+
+Replaced the inline Recently Deleted item list with a compact Settings card and a “View Recently Deleted” action. Opening it shows a dedicated screen with a Settings back control; the deleted-memory list is fetched only when that screen opens. Restore controls, expiry dates, and the seven-day recovery window remain available there.
+
+Evaluation: `git diff --check` and `npm run build` passed (TypeScript check, Vite production build, and asset finalization). No tests or simulator UI review were performed. No journal data or permissions were accessed. No project phase completion is claimed.
+
+
+## Phone navigation pinned to the top (2026-12-03)
+
+Moved the phone tab bar to a full-width fixed strip at the top edge, with a softly translucent paper background, blur, and iOS safe-area spacing. Removed the bottom-bar page reserve and repositioned mobile drawers below the new navigation. Desktop navigation is unchanged.
+
+Evaluation: `git diff --check` passed and the mobile CSS cascade was inspected. No build or tests were run; no synthetic-vault visual review, simulator launch, or physical-device review was performed. No personal journal or source permission was accessed. No phase completion is claimed.
+
+# Remove the individual-day reader banner (2026-12-03)
+
+Removed the Calendar/Journal back link and “Read & write” label from the top of individual day pages, along with their unused styles. The day content remains unchanged; the existing app navigation continues to provide page switching.
+
+Evaluation: `npm run build`, `npm run package`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. SwiftPM emitted warnings because its user cache directories are read-only and about the deprecated native build system. No simulator or physical-device visual review was performed. No journal data or permissions were accessed.
+
+
+## Settings reorganized by purpose (2026-12-03)
+
+Grouped the settings page into Features (Photos, Calendar, Weather), AI Features (OpenAI API key, summaries, summary style, image understanding), and System Settings (color palette, Recently Deleted). Kept writing templates, backups, and cross-device sync available in a separate Journal & device group. Existing controls and permission behavior are unchanged.
+
+Evaluation: `git diff --check` passed and the component structure/accessibility labels were inspected. No build or tests were run; no synthetic-vault visual review, simulator launch, or physical-device review was performed. No personal journal or source permission was accessed. No phase completion is claimed.
+
+# Refine upcoming-day fade and original-memory calendar status (2026-12-03)
+
+Reduced upcoming day-card opacity from 70% to 58%, retaining full opacity in forced-colors mode. The week calendar now labels statuses as original memories saved, no original memories, and upcoming. Native `journal.listDays` explicitly counts saved journal entries and deliberately added media only; generated summaries and connected-library context are excluded.
+
+Evaluation: `npm run package` (including TypeScript/Vite production build and Swift package build), `bash scripts/prepare-ios.sh`, and `git diff --check` passed. SwiftPM reported read-only cache and deprecated build-system warnings. No simulator or physical-device visual review was performed. No journal data or permissions were accessed.
+
+## Weekly Your Memories feed (2026-12-03)
+
+Replaced the week page's individual day cards under “Your days” with a unified “Your Memories” feed. The feed includes original text memories, uploaded photos/audio/video, and connected Photos previews for available photos and videos. Each item shows its day and capture time and opens its associated day page. Text memories receive a short derived headline and a concise source based summary. Items sort newest to oldest using their creation timestamps, with day as a fallback. The feed uses the app's selected palette and responsive phone layout; it does not change native storage or request permissions.
+
+Evaluation: `npm run build` (TypeScript check, Vite production build, and web asset finalization) and `git diff --check` passed. No tests were run. No synthetic vault or simulator visual review was performed; video playback remains on the individual day page. No personal journal or library permission was accessed. No project phase completion is claimed.
+
+
+## Settings control alignment (2026-12-03)
+
+Aligned settings labels and actions into compact rows with a larger left inset. Photos, Calendar, Summaries, and Image Understanding place their toggle directly beside the label and let the info control sit at the far edge; controls wrap when a row runs short on space. Weather, Summary style, Color palette, OpenAI key, and Recently Deleted now place their primary action alongside the title when space permits. The OpenAI key actions move below the title when both replace and remove actions are present.
+
+Evaluation: `git diff --check` passed and responsive selectors and component structure were inspected. No build or tests were run; no synthetic-vault visual review, simulator launch, or physical-device review was performed. No personal journal or source permission was accessed. No phase completion is claimed.
+
+# Add high-contrast app themes (2026-12-03)
+
+Added Sunlit Studio, a brighter blue, persimmon, and gold palette, and Midnight Library, a full dark evergreen treatment with light text and brass accents. The dark theme covers navigation, reading surfaces, memory cards, settings, search, forms, and the calendar. Renamed the Settings control to “App theme” and “Choose theme”; the existing local preference persists the selection.
+
+Evaluation: `npm run build`, `npm run package`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. SwiftPM reported read-only cache and deprecated build-system warnings. No simulator or device visual review was performed. No journal data or permissions were accessed.
+
+
+## Uniform settings button highlights (2026-12-03)
+
+Applied a consistent fine white top highlight and soft shadow to settings buttons, including toggles, picker actions, theme choices, and recently deleted controls. Increased the inset for setting labels and moved the View Recently Deleted action below its heading. Forced-colors mode retains system outlines.
+
+Evaluation: `git diff --check` passed and button selectors/component order were inspected. No build or tests were run; no synthetic-vault visual review, simulator launch, or physical-device review was performed. No personal journal or source permission was accessed. No phase completion is claimed.
+
+## Group nearby weekly photos and add context (2026-12-03)
+
+Grouped photo and video memories from the same day when their capture times are within three hours of the adjacent image. The group stays in the newest-first feed based on its latest capture time and opens that day. Each group offers “Add context,” which opens the existing selected-photo interviewer; its answers remain reviewable and are saved only after explicit confirmation. Removed generic connected-photo captions and repeated photo labels.
+
+Evaluation: `npm run build` (TypeScript check, Vite production build, and web asset finalization) and `git diff --check` passed. No tests or simulator visual review were performed. No personal journal or library permission was accessed. No project phase completion is claimed.
+
+# Curate the app theme collection (2026-12-03)
+
+Removed the original seven palettes and kept Sunlit Studio and Midnight Library. Added Plum Velvet, Citrus Press, and Ocean Glass, leaving five distinct themes. New installs default to Sunlit Studio; saved keys for retired themes safely fall back there. The dark evergreen theme remains available.
+
+Evaluation: `npm run build`, `npm run package`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. SwiftPM reported read-only cache and deprecated build-system warnings. No simulator or device visual review was performed. No journal data or permissions were accessed.
+
+## Simplify At a Glance memory indicators (2026-12-03)
+
+At a Glance now shows one filled dot only on dates with saved original memories; dates without saved originals have no dot. The legend contains only the saved-memory dot and label. Removed visible upcoming status/dashed styling while retaining the existing translucency on future dates. Screen-reader labels still distinguish days with saved originals from days without them.
+
+Evaluation: `git diff --check` passed. `npm run build` is blocked by the missing `apps/web/src/palettes.ts`, which is still imported by `App.tsx` and `WorkshopSettings.tsx`; TypeScript reports this unrelated module resolution error and a dependent implicit-any error in `WorkshopSettings.tsx`. No tests were run. No simulator visual review, personal journal access, or source permission was used. No project phase completion is claimed.
+
+# Keep the weekly date title on one line (2026-12-03)
+
+Made the weekly date-range title non-wrapping and responsive. On narrow phones, the week controls move below the date title so the title can use the full row while staying on one line.
+
+Evaluation: `npm run build`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. `npm run package` reached Swift compilation but failed in `WritingPromptGenerator.swift` with a Swift compiler diagnostic-generation error at `GenerationOptions(samplingMode: .random, maximumResponseTokens: 500)`; this is outside the date-title change. No simulator or device visual review was performed. No journal data or permissions were accessed.
+
+## Simplify app themes to light, beige, and dark (2026-12-03)
+
+Replaced the five-theme collection with Light, Beige, and Dark options. The Settings theme picker continues to render from the palette definitions. New installs default to Light; existing selections migrate to a suitable surviving palette (Midnight Library to Dark, Sunlit Studio to Beige, and the remaining retired palettes to Light). Shared dialog and summary-source surfaces now use palette tokens so they follow the selected theme.
+
+Evaluation: `npm run build` (TypeScript check and Vite production build) and `git diff --check` passed. No tests or visual review were performed. No personal journal or source permission was accessed. No project phase completion is claimed.
+
+## Keep the iPhone add button above navigation (2026-12-03)
+
+Moved the floating plus button above the native iPhone bottom navigation bar and retained bottom safe-area spacing. This corrects the native-specific offset that placed it underneath the overlaid bar.
+
+Evaluation: `npm run build` and `git diff --check` passed. No simulator or device visual review was performed. No personal journal or source permission was accessed. No project phase completion is claimed.
+
+## Align settings rows and refine switches (2026-12-03)
+
+Changed settings feature rows to a balanced three-column layout: feature name/status on the left, an animated track-and-thumb switch at the right, and the info button at the far right. Removed extra left padding that pushed the settings content off-center. Switches preserve a 44-point minimum touch target and have explicit forced-colors styling.
+
+Evaluation: `npm run build` (TypeScript check, Vite production build, and web asset finalization) and `git diff --check` passed. No tests or simulator visual review were performed. No journal data or permissions were accessed. No project phase completion is claimed.
+
+# Simplify search defaults and add voice search (2026-12-03)
+
+Search now starts with Everything and Any time; scope and date controls are behind “Expanded search,” with an active-filter summary when collapsed. Added an explicit microphone control that uses the existing native on-device dictation bridge, streams recognized text into the search query, and supports finish or discard. The browser preview explains that voice search requires the native app. Custom date controls remain inside expanded search.
+
+Evaluation: `bash scripts/prepare-ios.sh` (including TypeScript check and Vite production build) and `git diff --check` passed. No tests or simulator/device review were performed. Voice permission and dictation behavior were not exercised; no journal data or source permissions were accessed. No project phase completion is claimed.
+
+
+## More specific automatic image understanding (2026-12-03)
+
+Expanded the on-device Apple model and optional OpenAI image prompts to capture specific objects, appliances, signs, architecture, recognizable public landmarks, and distinctive clothing/costumes. High-confidence names are stated plainly; uncertain identifications use a `Review suggested:` line that is surfaced in uploaded-media details, connected-photo details, and the weekly photo feed. Basic Vision/OCR-only fallback now explicitly asks users to review exact landmark/object names. Increased model input sizing to 1536 pixels and output room for fuller descriptions. Connected Photos stay on-device; their bounded PhotoKit rendition is now 768 pixels and the visual-analysis cache version forces refreshed analysis of previews when they are next loaded. No new permission is requested and no GPS is used.
+
+Evaluation: `git diff --check` passed and prompt, cache-version, and UI review-marker paths were inspected. No build, tests, synthetic-vault visual review, device run, or live image-model inference was performed. Existing uploaded media with saved analysis still needs the existing Analyze again action to receive the expanded description. No personal journal or library access was used. No phase completion is claimed.
+
+## Enlarge the home week date without wrapping (2026-12-03)
+
+Scaled the weekly date range title from the available date-column width using container-relative sizing, with a larger 44px cap and tighter tracking. It stays on one line and grows as far as the header space allows; the week controls keep their existing placement behavior.
+
+Evaluation: `npm run build` (TypeScript check, Vite production build, and web asset finalization) and `git diff --check` passed. No simulator visual review was performed. No journal data or permissions were accessed. No project phase completion is claimed.
+
+# Add an original-memory streak beside Week at a Glance (2026-12-03)
+
+Added a compact counter next to Week at a Glance. It counts consecutive calendar days with at least one saved original memory across the full journal, not just the visible week; if today is still empty, yesterday can anchor the current streak. The source day counts include saved journal entries and deliberately added media, excluding generated summaries and connected-library context.
+
+Evaluation: `npm run build`, `bash scripts/prepare-ios.sh`, and `git diff --check` passed. No tests or simulator/device visual review were performed. No journal data or permissions were accessed. No project phase completion is claimed.
+
+## Improve dictate recovery and prompt variety (2026-12-03)
+
+Dictation now reports an empty recognition result as an error, finalizes partial recognized text when recognition fails, restores the original selection when no speech was recognized, and cancels the native listener if polling loses its bridge connection. Writing inspiration now draws from a shuffled deck of 36 distinct topic angles without immediate repeats during the app session, adds a fresh variation cue on each request, and asks the model for specific, less conventional prompts.
+
+Evaluation: `npm run build`, `swift build --package-path apps/apple`, and `git diff --check` passed. No tests, microphone/Speech permission exercise, device dictation, or live model request were performed. No personal journal or source permission was accessed. No project phase completion is claimed.
+
+## Make Add Context a small optional suggestion dialog (2026-12-03)
+
+Replaced the automatic multi-question interview with a compact “Add context to this …” dialog. The user can enter context directly or explicitly request one AI suggestion before saving. Added a lightweight native source-validation call so manual context does not require an AI provider. Add Context now supports eligible uploaded photos, videos, and audio, plus connected photos and videos; the interviewer receives only approved textual clues or transcripts, never original media bytes.
+
+Evaluation: `npm run build`, `swift build --package-path apps/apple`, and `git diff --check` passed. No tests or synthetic-vault visual review were performed. No personal journal or source permission was accessed. No project phase completion is claimed.
+
+## Connected Photos visual-model opt-in and fallback repair (2026-12-03)
+
+Added a separate off-by-default OpenAI setting for connected Photos, because the existing Image understanding switch only covered uploaded media. When explicitly enabled, a sync of the currently viewed week sends only the bounded PhotoKit preview images already loaded by Storied (up to 12 per day), never full-resolution originals; a separate analysis-cache version forces those previews to be described with the selected provider. OpenAI API failures on both uploaded media and connected previews now try Apple's on-device image model before falling back to basic Vision labels/OCR, and uploaded-media job status distinguishes Apple fallback from Vision-only output.
+
+Evaluation: `npm run build`, `swift build --package-path packages/JournalServices`, `swift build --package-path apps/apple`, and `git diff --check` passed. No tests, live OpenAI request, Photos permission, personal-library access, device run, or image-quality review was performed. The new connected-Photos consent remains off until enabled in Settings. No phase completion is claimed.
+
+## Compact the new memory composer and collapse AI inspiration (2026-12-03)
+
+Changed AI writing help to a collapsed-by-default optional control. Expanding it offers separate inspiration and template generation actions; results are added to the unsaved memory only after an explicit action. Tightened the Add page header, date field, editor, media controls, and save row so text, dictation, audio/video recording, and attachments are visible together on typical phone screens without scrolling.
+
+Evaluation: `npm run build` (TypeScript check and Vite production build) and `git diff --check` passed. No tests or synthetic-vault visual review were performed. No personal journal or source permission was accessed. No project phase completion is claimed.
+
+## Front-camera video preview with explicit start (2026-12-03)
+
+Video capture now requests the user-facing camera when the user taps Record video, then displays a live preview without recording. The user starts capture with a separate Start video action; microphone access is requested only at that point. Cancel, backgrounding, or leaving the composer stops preview tracks. Recorded media still goes through the existing native save pipeline. Updated iOS camera and microphone permission descriptions to match the new flow.
+
+Evaluation: `npm run build`, `plutil -lint apps/apple/Info-iOS.plist`, and `git diff --check` passed. Xcode 27.2 is installed, but `xcrun simctl list devices booted` could not connect to CoreSimulatorService or discover a runtime. No iPhone camera, microphone prompt, recording, or playback was exercised on a simulator or physical device. No personal journal or library permission was accessed. No project phase completion is claimed.
+
+## Summary retry and provider guidance (2026-12-03)
+
+Summary retry now changes a dedicated retry token, causing the summary hook to start a fresh native job rather than only reloading source revisions. When Apple Intelligence is unavailable and OpenAI summaries are disabled, the failure panel now explains that Image understanding is a separate setting, describes the text-sharing/cost implication of the Summaries setting, and links directly to AI Settings. If no key is configured on this device, it says so.
+
+Evaluation: `npm run build` (TypeScript check, Vite production build and web-asset finalization) and `git diff --check` passed. No tests, live model request, personal data, or device UI review was performed. No phase completion is claimed.
+
+## Forest Field Notes theme direction (2026-12-03)
+
+Reworked the existing default Light palette in place as Forest Field Notes, so users already on that palette get the update without changing their saved selection. The app now uses forest green, warm ivory, sage and brass across the main surfaces; the weekly spread has a coordinated green cover, warm page and gutter, and eight palette-aware paper-sheet treatments. Beige and Dark remain available and use matching book/sheet colors. Saved journal content, native storage, and permissions are unchanged. Archived the pre-change `palettes.ts` and `app-theme.css` in `.backups/theme-before-forest-field-notes-2026-12-03/` for direct restoration.
+
+Evaluation: `npm run build` (TypeScript check, Vite production build, and web asset finalization) passed. A synthetic-vault UI review and device visual review were not performed; no journal data or permissions were accessed. No project phase completion is claimed.
+
+## Broaden memory prompt perspectives (2026-12-03)
+
+Expanded the rotating prompt topics and model guidance to span feelings, people involved, what happened before and after, highlights, favorite or difficult parts, best moments, and memorable quotes alongside sensory and overlooked details. The wording asks these questions without assuming a particular emotion, relationship, or positive experience. Restricted inline-video playback configuration to iOS after the Swift package build exposed that the WebKit property is unavailable on macOS.
+
+Evaluation: `swift build --package-path apps/apple` and `git diff --check` passed. No tests or live model generation were performed. No personal journal or source permission was accessed. No project phase completion is claimed.
+
+## Plain-language photo descriptions and swipeable galleries (2026-12-03)
+
+Updated Apple and OpenAI image prompts to use direct, non-poetic language, identify visible content and likely setting, and allow a clearly labeled, evidence-based “Likely:” activity inference without asserting it as fact. Replaced the connected Photos day grid with a large, single-image gallery, added a swipeable gallery for uploaded photos on the individual day page, and grouped each day's weekly photos/videos into a large carousel. Added touch swipes, keyboard left/right navigation, previous/next controls, position counts, and preserved source-link targeting for connected and uploaded photos.
+
+Evaluation: `npm run build`, `swift build --package-path packages/JournalServices`, `swift build --package-path apps/apple`, and `git diff --check` passed. No tests, live model request, synthetic-vault visual review, simulator/device visual review, or personal Photos access was performed. No phase completion is claimed.
+
+## Shorter event-focused image descriptions (2026-12-03)
+
+Updated Apple on-device and OpenAI image prompts to target one or two plain sentences about the visible event/activity, setting or location, and people present. Activity guesses must be labeled as likely; identities and relationships remain out of scope, and uncertain notable identifications can still receive a separate review note.
+
+Evaluation: `swift build --package-path packages/JournalServices` and `git diff --check` passed. No tests or live image-model request were performed. No personal photos or permissions were accessed. No phase completion is claimed.
+
+## Open newly captured memories and contain Add date control (2026-12-03)
+
+After a recorded audio/video original is saved, Storied opens that day's memory and focuses the new media item while background transcription or visual analysis continues. Completed dictation is saved as a text memory and opened immediately; interrupted dictation remains in the draft. File attachments keep their existing behavior. Wrapped the Add page date input in a rounded, bounded control so the date stays visually within its container. Also fixed a stale weather location property name that blocked the web TypeScript build.
+
+Evaluation: `npm run build` and `git diff --check` passed. No tests, capture-device review, or synthetic-vault visual review were performed. No personal journal or source permissions were accessed. No phase completion is claimed.
+
+## Short media names and recording path repairs (2026-12-03)
+
+Audio and video attachments now display concise per-day names such as “Audio 1” and “Video 1” in the day view, weekly memory feed, and generated source context; long recorder filenames are no longer shown or included in recording summary evidence. Recording MIME selection now falls back to MP4 when WebKit lacks `MediaRecorder.isTypeSupported`, and the native WKWebView explicitly allows inline playback for the camera preview and saved originals. Fixed native persistence so an excluded memory/recording stays excluded; turning off media inclusion clears derived transcripts/descriptions and their semantic index. Added targeted coverage for numbering, MIME fallback, the media capture-to-save path, and the native WebView configuration.
+
+Evaluation: `npm run build`, `npm run test:web` (30 tests), `npm test` (44 native tests), and a generic iOS device-target `xcodebuild ... CODE_SIGNING_ALLOWED=NO build` passed. Xcode 27.2 is available. CoreSimulatorService could not initialize, and no physical iPhone was connected, so live camera/microphone permission prompts, capture, and playback were not exercised. No personal journal, camera, microphone, Photos, or Calendar data was accessed. No project phase completion is claimed.
+
+## Add Previous day, Next day, and Today controls (2026-12-03)
+
+The individual day header now has Previous day, Today, and Next day buttons. Today returns to the current date; Next day is disabled on today and future dates, and Today is disabled when already viewing today. All three controls use the existing navigation path, so draft persistence and day loading remain consistent.
+
+Evaluation: `npm run build` and `git diff --check` passed. No synthetic-vault visual or device review was performed. No journal data or permissions were accessed. No project phase completion is claimed.
+
+## Consolidate calendar Share more action (2026-12-03)
+
+Moved the Calendar “Share more” action into the day’s Calendar heading and removed it from each event row. On days with one event, the action opens that event directly; on days with multiple events, it first presents a compact picker so the user can choose the event to discuss. The picker closes after selection or when navigating to another day.
+
+Evaluation: `npm run build` was attempted but TypeScript checking is blocked by headline-photo wiring errors in `apps/web/src/App.tsx` and the `MediaAttachment` props (missing `headlinePhotoID`/setter state and unsupported `headlineSelected` prop). `git diff --check` passed. No tests or synthetic-vault, simulator, or device UI review were performed. No journal data or permissions were accessed. No project phase completion is claimed.
+
+## Restore previous Settings row alignment (2026-12-03)
+
+Reverted the compact Settings row alignment: setting labels and descriptions stay together while switches and info controls sit in the right-side columns. Settings groups and available controls remain intact.
+
+Evaluation: `git diff --check` passed. `npm run build` remains blocked by unrelated headline-photo wiring type errors in `apps/web/src/App.tsx`. No visual review was performed. No personal journal or permissions were accessed. No project phase completion is claimed.

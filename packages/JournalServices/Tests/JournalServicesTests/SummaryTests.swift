@@ -38,7 +38,7 @@ private struct VagueTitleProvider: SummaryProvider {
         let evidence = try jobs.evidence(days: [context.day], contexts: [context])
         #expect(Set(evidence.map(\.kind)) == Set(["reported_text", "recognized_speech", "user_media", "calendar_plan", "uncertain_visual", "photo_inventory", "selected_city_weather"]))
         #expect(!evidence.contains { $0.text.contains("Private") })
-        #expect(evidence.contains { $0.kind == "user_media" && $0.text.contains("User-added video file (clip.mov)") && $0.text.contains("Trees and water") })
+        #expect(evidence.contains { $0.kind == "user_media" && $0.text.contains("User-added Video 1") && !$0.text.contains("clip.mov") && $0.text.contains("Trees and water") })
         #expect(evidence.contains { $0.text == "A dog on grass" && $0.kind == "uncertain_visual" })
         _ = try store.setMediaAI(id: audio.id, enabled: false)
         try store.setResourceEnabled("calendar", enabled: false)
@@ -183,7 +183,7 @@ private struct UnavailableSummaryProvider: SummaryProvider {
         #expect(result.state == "complete")
         #expect(result.summaries[day]?.title != SummaryPipeline.contextInvitation([], day: day).title)
         #expect(result.summaries[day]?.sourceIDs.contains(video.id) == true)
-        #expect(await provider.observed().contains { $0.kind == "user_media" && $0.text.contains("family.mov") })
+        #expect(await provider.observed().contains { $0.kind == "user_media" && $0.text.contains("Video 1") && !$0.text.contains("family.mov") })
     }
     @Test func contextInvitationHeadingsAreStablePerDayAndVaryAcrossDays() {
         let evidence = [SummaryEvidence(id: "calendar", day: "2026-11-12", kind: "calendar_plan", text: "Plans existed")]

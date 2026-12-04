@@ -1,5 +1,6 @@
 import {call} from './bridge.ts';
 import type {SpeechJob, MediaAsset, Entry} from '../../../packages/contracts/bridge';
+import {numberedMediaLabels} from './mediaLabels.ts';
 export function appendDictation(existing: string, spoken: string) {
   const text=spoken.trim(); if(!text)throw new Error('No speech recognized.');
   const combined=existing.trim()?`${existing}\n\n${text}`:text;
@@ -16,11 +17,16 @@ export function insertDictation(existing: string, spoken: string, start: number,
   if(new TextEncoder().encode(combined).byteLength>100_000)throw new Error('Combined text exceeds 100 KB.');
   return {text:combined,caret:before.length+prefix.length+text.length};
 }
-export function recordingAccounts(assets: MediaAsset[]): Array<Entry & {transcriptSource?: boolean; visualSource?: boolean; visualText?: string; originalMediaSource?: boolean; mediaKind?: string}> {
-  return assets.filter(a=>a.allowsAI===true).map(a=>({
-    id:`recording:${a.id}`,day:a.day,body:[a.transcript?.trim(),a.analysisText?.trim(),!a.transcript?.trim()&&!a.analysisText?.trim()?`A user-added ${a.kind} file named ${a.filename} has not had its contents extracted.`:undefined].filter(Boolean).join('\n\n'),timezone:'',allowsAI:true,revision:a.analysisRevision??0,
+export function recordingAccounts(assets: MediaAsset[], labels = numberedMediaLabels(assets)): Array<Entry & {transcriptSource?: boolean; visualSource?: boolean; visualText?: string; originalMediaSource?: boolean; mediaKind?: string}> {
+  return assets.filter(a=>a.allowsAI!==false).map(a=>{
+    const fallback=!a.transcript?.trim()&&!a.analysisText?.trim()
+      ?a.kind==='photo'?`A user-added photo file named ${a.filename} has not had its contents extracted.`:`A user-added ${a.kind} recording called ${labels.get(a.id)??(a.kind==='audio'?'Audio':'Video')} has not had its contents extracted.`
+      :undefined;
+    return {
+    id:`recording:${a.id}`,day:a.day,body:[a.transcript?.trim(),a.analysisText?.trim(),fallback].filter(Boolean).join('\n\n'),timezone:'',allowsAI:true,revision:a.analysisRevision??0,
     createdAt:a.createdAt,updatedAt:a.createdAt,transcriptSource:Boolean(a.transcript?.trim()),visualSource:Boolean(a.analysisText?.trim()),visualText:a.analysisText?.trim(),originalMediaSource:true,mediaKind:a.kind,
-  }));
+    };
+  });
 }
 export async function transcribeRecording(asset: MediaAsset, purpose: 'dictation'|'summary', progress: (message:string)=>void, signal?:AbortSignal): Promise<SpeechJob> {
   if(signal?.aborted)throw new DOMException('Cancelled','AbortError');

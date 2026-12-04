@@ -5,6 +5,7 @@ import {resolve,dirname} from 'node:path';
 import {weekDays,moveWeek,preview,daySummary,memoryInvitationHeading,weeklySummary,highlightEntry} from '../src/journal.ts';
 import {appendDictation,recordingAccounts} from '../src/speech.ts';
 import {normalizedMime} from '../src/mediaTypes.ts';
+import {numberedMediaLabels,preferredRecordingMimeType} from '../src/mediaLabels.ts';
 test('weeks keep real Sunday to Saturday dates across month and DST boundaries',()=>{
   assert.deepEqual(weekDays('2026-11-12'),['2026-11-08','2026-11-09','2026-11-10','2026-11-11','2026-11-12','2026-11-13','2026-11-14']);
   assert.equal(moveWeek('2026-11-01',-1),'2026-10-25');
@@ -106,6 +107,24 @@ test('media MIME normalizing supports common camera, audio and video formats',()
   assert.equal(normalizedMime({name:'picture.heic',type:''}),'image/heic');
 });
 
+test('recordings get short chronological per-day labels and WebKit MP4 fallback',()=>{
+  const asset=(id,kind,createdAt,day='2026-11-12')=>({id,kind,day,createdAt,filename:`${kind}-a-very-long-generated-name-${id}.mp4`});
+  const assets=[asset('video-later','video','2026-11-12T12:02:00Z'),asset('audio-first','audio','2026-11-12T12:00:00Z'),asset('audio-next-day','audio','2026-11-13T12:00:00Z','2026-11-13'),asset('audio-later','audio','2026-11-12T12:01:00Z')];
+  const labels=numberedMediaLabels(assets);
+  assert.equal(labels.get('audio-first'),'Audio 1');
+  assert.equal(labels.get('audio-later'),'Audio 2');
+  assert.equal(labels.get('video-later'),'Video 1');
+  assert.equal(labels.get('audio-next-day'),'Audio 1');
+  assert.equal(preferredRecordingMimeType('audio'),'audio/mp4');
+  assert.equal(preferredRecordingMimeType('video'),'video/mp4');
+  assert.equal(preferredRecordingMimeType('audio',mime=>mime==='audio/webm'),'audio/webm');
+  assert.equal(preferredRecordingMimeType('video',()=>false),undefined);
+  const unprocessed={...asset('video-name','video','2026-11-12T12:00:00Z'),mimeType:'video/mp4',byteCount:1,hasPreview:false,allowsAI:true};
+  const account=recordingAccounts([unprocessed])[0];
+  assert.match(daySummary([account],1,{day:unprocessed.day}).detail,/Video 1/);
+  assert.doesNotMatch(account.body,/a-very-long-generated-name/);
+});
+
 test('production policy permits local recording playback and only explicitly allowed weather connections',()=>{
   const html=readFileSync('apps/web/dist/index.html','utf8');
   assert.ok(html.includes("media-src 'self' blob:"));
@@ -114,8 +133,14 @@ test('production policy permits local recording playback and only explicitly all
   assert.ok(connect.length>0&&connect.every(origin=>allowed.includes(origin)), 'Only the explicit weather endpoints may be contacted');
   const composer=readFileSync('apps/web/src/MediaComposer.tsx','utf8');
   assert.ok(composer.includes('navigator.mediaDevices.getUserMedia'));
+  assert.ok(composer.includes('active.ondataavailable=event=>'));
+  assert.ok(composer.includes('new Blob(chunks.current,{type:actualMime})'));
+  assert.ok(composer.includes('void storeFile(new File([blob]'));
   assert.ok(composer.includes("onClick={()=>void startCapture('audio')}"));
   assert.ok(composer.includes("onClick={()=>void startCapture('video')}"));
+  const native=readFileSync('apps/apple/Sources/StoriedHost/App.swift','utf8');
+  assert.ok(native.includes('config.allowsInlineMediaPlayback = true'));
+  assert.ok(native.includes('decisionHandler(localMainFrame ? .grant : .deny)'));
 });
 
 
@@ -141,7 +166,7 @@ test('deliberately added video and files count as original content, separate fro
   const fileAccount=recordingAccounts([unprocessed])[0];
   const summary=daySummary([fileAccount],1,{day:video.day});
   assert.equal(summary.title,'My video');
-  assert.match(summary.detail,/I added a video named family.mov/);
+  assert.match(summary.detail,/I added Video 1 to this day/);
   assert.notEqual(summary.title,memoryInvitationHeading(video.day));
   assert.equal(recordingAccounts([{...video,allowsAI:false}]).length,0);
 });
@@ -151,9 +176,12 @@ test('dictation appends paragraphs and enforces the saved text limit',()=>{
   assert.throws(()=>appendDictation('existing','  '));
   assert.throws(()=>appendDictation('a'.repeat(100000),'extra'));
 });
-test('all memory input controls are placed within the existing default text composer',()=>{
+test('the add page keeps text and recording controls in one composer flow',()=>{
   const app=readFileSync('apps/web/src/App.tsx','utf8');
-  const composer=app.slice(app.indexOf('<section className="composer">'),app.indexOf('<div className="section-heading"><h2>Original memories'));
+  const start=app.indexOf("page==='add'&&<section className=\"single-paper add-page\"");
+  const end=app.indexOf("page==='find'&&",start);
+  const composer=app.slice(start,end);
+  assert.ok(start>=0&&end>start);
   assert.ok(composer.indexOf('<textarea')<composer.indexOf('<MediaComposer'));
   assert.ok(composer.indexOf('<MediaComposer')<composer.indexOf('</section>'));
   const tools=readFileSync('apps/web/src/MediaComposer.tsx','utf8');

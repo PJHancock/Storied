@@ -1,12 +1,40 @@
 # Architecture review and modularization
 
-Reviewed 2026-12-02.
+Reviewed 2026-12-03.
 
 ## Current shape
 
 - `apps/web` is the presentation layer. `packages/contracts/bridge.ts` is the shared request and response vocabulary. `apps/apple` owns the WKWebView host and platform adapters. `packages/JournalServices` owns native storage, processing and integration services.
 - The native bridge is registered by the host for bundled content. React calls typed methods and receives journal records, never SQL or arbitrary vault paths. Native SQLite remains authoritative; browser preview has no production journal adapter.
 - `JournalServices` already separates bridge dispatch, backup, media, processing and provider code into files. Keep this package boundary; it matches the product's trust boundary.
+
+## Current module map
+
+```text
+apps/web/src/
+  App.tsx                    Navigation and cross-page orchestration
+  features/
+    calendar/                Calendar presentation
+    memories/                Entry display and editing
+    search/                  Search result presentation
+    templates/               Reusable writing templates
+    week/                     Weekly memory feed
+  *.tsx, *.ts                 Shared settings, composers, weather, bridge client
+  *.css                       App theme and view-specific presentation
+
+apps/apple/Sources/StoriedHost/
+  App.swift                  SwiftUI shell, WKWebView, native message bridge
+  ResourceConnections.swift  Photos, Calendar and system permission adapters
+  ModelDiagnosticsView.swift Development-only model diagnostics
+
+packages/contracts/bridge.ts TypeScript bridge method and DTO definitions
+packages/JournalServices/
+  Sources/JournalServices/   SQLite store, media vault, backup, AI and job services
+  Sources/CSQLite/           SQLite module map and C header shim
+  Tests/JournalServicesTests Native service and bridge tests
+```
+
+There is one Swift service package today; `JournalServices` is not split into a separate domain package. The Xcode host depends on it through the local package reference in `apps/apple/Package.swift` and the Xcode project. `App.tsx` remains the main frontend orchestration point; feature folders currently contain selected leaf presentation modules rather than complete page flows.
 
 ## Findings
 
@@ -17,7 +45,8 @@ Reviewed 2026-12-02.
 
 ## Cleanup decisions
 
-- No clearly disposable production source or build files were found. Package manifests and duplicate-looking Swift entry points are both used by Xcode or command-line packaging. Vendored npm archives support the documented offline install. Reports contain historical acceptance evidence.
+- No clearly disposable production source or historical evidence files were found. Package manifests and Swift entry points are used by Xcode or command-line packaging. Vendored npm archives support the documented offline install. Reports contain historical acceptance evidence.
+- Keep the launchable `.build/Storied.app`, `.build/Storied Review.app`, `node_modules`, and generated `apps/apple/WebAssets`. Remove only rebuildable Swift/Xcode intermediate caches and old `Memory Catcher` app bundles; those artifacts are not inputs to the source architecture. Keep the offline npm vendor archives and historical reports.
 - Keep `fixtures/figma-review-notes.json` as a synthetic-only review asset; it is not imported by the app. Do not add it to normal journal initialization.
 - Do not add a second frontend journal store, generic repository framework, or broad folder reshuffle. Those would increase indirection without improving the current authority or trust boundaries.
 

@@ -1,6 +1,8 @@
 import Foundation
+import CryptoKit
 import Photos
 import EventKit
+import CoreLocation
 import ImageIO
 import JournalServices
 #if os(macOS)
@@ -15,10 +17,20 @@ final class ResourceConnections {
     private let store: JournalStore
     private let eventStore = EKEventStore()
     private let photoKey = "resource.photos.enabled"
+    private let photoLocationContextKey = "resource.photos.locationContext.enabled"
     private let photoValidationKey = "resource.photos.lastValidation"
-    private var visualCache: [String: (Date?, String?)] = [:]
+    private var visualCache: [String: (Date?, Int, String?)] = [:]
+    private var photoPlaceCache: [String: String] = [:]
+    private var photoPlaceMisses = Set<String>()
     private let calendarKey = "resource.calendar.enabled"
     private let photoValidationInterval: TimeInterval = 300
+
+    private var photoVisualAnalysisVersion: Int {
+        let providerStatus = OpenAIProviderSettings.status()
+        return providerStatus.configured && providerStatus.connectedPhotosVisualEnabled
+            ? OnDeviceVisualAnalyzer.analysisVersion + 1
+            : OnDeviceVisualAnalyzer.analysisVersion
+    }
 
     init(store: JournalStore) throws {
         self.store = store
@@ -30,8 +42,72 @@ final class ResourceConnections {
     func status() throws -> [String: Any] {
         let photos = photoAccess()
         let calendar = calendarAccess()
-        return ["photos": ["enabled": try store.resourceEnabled("photos") == true && (photos == "authorized" || photos == "limited"), "access": photos],
+        if photos != "authorized" && photos != "limited", try store.resourceEnabled("photos") == true {
+            try store.setResourceEnabled("photos", enabled: false)
+            preferences.set(false, forKey: photoKey)
+        }
+        if calendar != "fullAccess" && calendar != "authorized", try store.resourceEnabled("calendar") == true {
+            try store.setResourceEnabled("calendar", enabled: false)
+            preferences.set(false, forKey: calendarKey)
+        }
+        return ["photos": ["enabled": try store.resourceEnabled("photos") == true && (photos == "authorized" || photos == "limited"), "access": photos,
+                            "locationContextEnabled": preferences.bool(forKey: photoLocationContextKey)],
                 "calendar": ["enabled": try store.resourceEnabled("calendar") == true && (calendar == "fullAccess" || calendar == "authorized"), "access": calendar]]
+    }
+
+    func setPhotoLocationContextEnabled(_ enabled: Bool) throws -> [String: Any] {
+        preferences.set(enabled, forKey: photoLocationContextKey)
+        preferences.set(0.0, forKey: photoValidationKey)
+        return try status()
+    }
+
+    func interviewContext(source: InterviewSource) throws -> InterviewSourceContext {
+        try JournalStore.validateDay(source.day)
+        guard source.origin == "library", ["photo", "video", "calendar"].contains(source.kind),
+              let cache = try store.connectedDayCache(day: source.day), let raw = decodeCache(cache.payload) else {
+            throw ServiceError("source_unavailable", "This selected source is no longer available in the journal day.")
+        }
+        let access = try status()
+        if source.kind == "photo" || source.kind == "video" {
+            let interval = try dayInterval(source.day)
+            let livePhoto = PHAsset.fetchAssets(withLocalIdentifiers: [source.id], options: nil).firstObject
+            guard (access["photos"] as? [String: Any])?["enabled"] as? Bool == true,
+                  let livePhoto, let createdAt = livePhoto.creationDate, interval.contains(createdAt),
+                  try !store.contextItemHidden(day: source.day, source: "photo", itemID: source.id),
+                  let photo = (raw["photos"] as? [[String: Any]])?.first(where: { $0["id"] as? String == source.id }),
+                  (photo["kind"] as? String ?? "photo") == source.kind else {
+                throw ServiceError("source_unavailable", "This photo or video is hidden, disconnected, or no longer available.")
+            }
+            let clues = (photo["analysisText"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let favorite = photo["favorite"] as? Bool == true ? "It is marked as a favorite." : ""
+            let usesPhotoLocations = (access["photos"] as? [String: Any])?["locationContextEnabled"] as? Bool == true
+            let locationLabel = usesPhotoLocations ? (photo["locationLabel"] as? String ?? "") : ""
+            let assetVersion = (photo["assetVersion"] as? NSNumber)?.stringValue ?? ""
+            let sourceLabel = source.kind == "video" ? "connected video" : "connected photo"
+            let details = ["A \(sourceLabel) from \(source.day).", favorite,
+                           locationLabel.isEmpty ? "" : "The photo's embedded location metadata places it near \(locationLabel); this does not establish where the user was for other activities.",
+                           clues.isEmpty ? "No visual clues are available; ask only what the user remembers." : "Uncertain visual clues, not verified facts: \(clues)"].filter { !$0.isEmpty }.joined(separator: "\n")
+            let revision = Self.interviewRevision([source.day, assetVersion, clues, favorite, locationLabel])
+            return InterviewSourceContext(revision: revision, details: details)
+        }
+        guard (access["calendar"] as? [String: Any])?["enabled"] as? Bool == true,
+              let liveEvent = eventStore.event(withIdentifier: source.id),
+              try dayInterval(source.day).contains(liveEvent.startDate),
+              try !store.contextItemHidden(day: source.day, source: "calendar", itemID: source.id),
+              (raw["events"] as? [[String: Any]])?.contains(where: { $0["id"] as? String == source.id }) == true else {
+            throw ServiceError("source_unavailable", "This event is hidden, disconnected, or no longer available.")
+        }
+        let title = liveEvent.title ?? "Untitled event"
+        let start = ISO8601DateFormatter().string(from: liveEvent.startDate)
+        let location = liveEvent.location ?? ""
+        let details = "Calendar plan for \(source.day). Title: \(title). Start: \(start). Location: \(location). This record is a plan and does not establish attendance."
+        let revision = Self.interviewRevision([source.day, title, start, ISO8601DateFormatter().string(from: liveEvent.endDate), location])
+        return InterviewSourceContext(revision: revision, details: details)
+    }
+
+    private static func interviewRevision(_ fields: [String]) -> String {
+        let digest = SHA256.hash(data: Data(fields.joined(separator: "\u{0}").utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
     }
 
     func notePhotosChanged() {
@@ -78,14 +154,15 @@ final class ResourceConnections {
            let raw = decodeCache(cache.payload),
            photoCacheMatches(raw, snapshot: photoSnapshot),
            hasRequestedPreviews(raw, limit: previewLimit, snapshot: photoSnapshot),
+           hasAnalyzedPreviews(raw, version: photoVisualAnalysisVersion),
+           (!preferences.bool(forKey: photoLocationContextKey) || hasPhotoLocationMetadata(raw)),
            (!photosAreConnected || raw["photosIncluded"] as? Bool == true),
            (!calendarAreConnected || raw["calendarIncluded"] as? Bool == true) {
             return try present(raw, day: rawDay)
         }
-        // Opening a day should return a thumbnail promptly. Vision analysis is
-        // reserved for explicit sync batches so navigating the scrapbook does
-        // not wait on image recognition.
-        let raw = try await fetchDay(interval: interval, previewLimit: previewLimit, analyzePreviews: false)
+        // Analyze bounded previews locally by default. A separate opt-in can
+        // route these previews through OpenAI; PhotoKit originals are never sent.
+        let raw = try await fetchDay(interval: interval, previewLimit: previewLimit, analyzePreviews: true)
         if previewLimit > 0 { try save(raw, day: rawDay) }
         return try present(raw, day: rawDay)
     }
@@ -238,6 +315,12 @@ final class ResourceConnections {
         return photos.first?["id"] as? String == snapshot.latestID
     }
 
+    private func hasAnalyzedPreviews(_ raw: [String: Any], version: Int) -> Bool {
+        (raw["photos"] as? [[String: Any]] ?? []).allSatisfy {
+            $0["visualAnalyzed"] as? Bool == true && $0["visualAnalysisVersion"] as? Int == version
+        }
+    }
+
     private func photosComplete(_ raw: [String: Any]) -> Bool {
         raw["previewsIncluded"] as? Bool == true
     }
@@ -267,59 +350,65 @@ final class ResourceConnections {
         let calendarEnabled = try store.resourceEnabled("calendar") == true && (calendarAccess == "fullAccess" || calendarAccess == "authorized")
         let allPhotos = raw["photos"] as? [[String: Any]] ?? []
         let allEvents = raw["events"] as? [[String: Any]] ?? []
-        let photos = photosEnabled ? try allPhotos.filter { photo in
-            guard let id = photo["id"] as? String else { return false }
-            return try !store.contextItemHidden(day: day, source: "photo", itemID: id)
-        } : []
+        var photos: [[String: Any]] = []
+        if photosEnabled {
+            photos = try allPhotos.filter { photo in
+                guard let id = photo["id"] as? String else { return false }
+                return try !store.contextItemHidden(day: day, source: "photo", itemID: id)
+            }
+            let order = try store.photoOrder(day: day)
+            let ranks = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($0.element, $0.offset) })
+            photos = photos.enumerated().sorted { left, right in
+                let leftRank = ranks[left.element["id"] as? String ?? ""] ?? Int.max
+                let rightRank = ranks[right.element["id"] as? String ?? ""] ?? Int.max
+                return leftRank == rightRank ? left.offset < right.offset : leftRank < rightRank
+            }.map(\.element)
+            if !preferences.bool(forKey: photoLocationContextKey) {
+                for index in photos.indices { photos[index].removeValue(forKey: "locationLabel") }
+            }
+        }
         let events = calendarEnabled ? try allEvents.filter { event in
             guard let id = event["id"] as? String else { return false }
             return try !store.contextItemHidden(day: day, source: "calendar", itemID: id)
         } : []
-        var headlinePhotoID = try store.headlinePhotoID(day: day)
-        if let selected = headlinePhotoID {
-            let selectedPhotoHidden = try store.contextItemHidden(day: day, source: "photo", itemID: selected)
-            let connectedPhotoAvailable = allPhotos.contains { ($0["id"] as? String) == selected } && !selectedPhotoHidden
-            let uploadedPhotoAvailable = try store.mediaAsset(id: selected).map { $0.day == day && $0.kind == "photo" && $0.hasPreview } ?? false
-            if !connectedPhotoAvailable && !uploadedPhotoAvailable {
-                try store.saveHeadlinePhotoID(day: day, photoID: nil)
-                headlinePhotoID = nil
-            }
-        }
         return ["photos": photos,
                 "photoCount": photosEnabled ? (raw["photoCount"] as? Int ?? 0) : 0,
                 "events": events,
                 "photosAccess": photoAccess,
                 "calendarAccess": calendarAccess,
-                "headlinePhotoID": headlinePhotoID as Any? ?? NSNull(),
+                "photoOrder": try store.photoOrder(day: day),
                 "weatherHidden": try store.contextItemHidden(day: day, source: "weather", itemID: day)]
     }
 
     func setItemHidden(day: String, source: String, id: String, hidden: Bool) throws {
         try store.setContextItemHidden(day: day, source: source, itemID: id, hidden: hidden)
-        if source == "photo", hidden, try store.headlinePhotoID(day: day) == id {
-            try store.saveHeadlinePhotoID(day: day, photoID: nil)
-        }
     }
 
-    func setHeadlinePhoto(day: String, id: String?) throws -> [String: Any] {
+    func setPhotoOrder(day: String, ids: [String]) throws -> [String: Any] {
         try JournalStore.validateDay(day)
-        if let id {
-            let connectedPhotoAvailable: Bool
-            if let cache = try store.connectedDayCache(day: day), let raw = decodeCache(cache.payload) {
-                let photos = raw["photos"] as? [[String: Any]] ?? []
-                let isCached = photos.contains { ($0["id"] as? String) == id }
-                let isHidden = try store.contextItemHidden(day: day, source: "photo", itemID: id)
-                connectedPhotoAvailable = isCached && !isHidden
-            } else {
-                connectedPhotoAvailable = false
-            }
-            let uploadedPhotoAvailable = try store.mediaAsset(id: id).map { $0.day == day && $0.kind == "photo" && $0.hasPreview } ?? false
-            guard connectedPhotoAvailable || uploadedPhotoAvailable else {
-                throw ServiceError("notFound", "That photo is no longer available for this day.")
+        guard ids.count <= 100, Set(ids).count == ids.count,
+              ids.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 500 }) else {
+            throw ServiceError("invalid", "Photo order is invalid.")
+        }
+        let media = try store.mediaAssets(day: day).filter { ($0.kind == "photo" || $0.kind == "video") && $0.hasPreview }
+        var available = Set(media.map(\.id))
+        let access = photoAccess()
+        if try store.resourceEnabled("photos") == true && (access == "authorized" || access == "limited"), !ids.isEmpty {
+            let interval = try dayInterval(day)
+            let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+            assets.enumerateObjects { asset, _, _ in
+                if let createdAt = asset.creationDate, interval.contains(createdAt) {
+                    available.insert(asset.localIdentifier)
+                }
             }
         }
-        try store.saveHeadlinePhotoID(day: day, photoID: id)
-        return ["headlinePhotoID": id as Any? ?? NSNull()]
+        guard ids.allSatisfy(available.contains) else {
+            throw ServiceError("notFound", "One or more photos are no longer available for this day.")
+        }
+        let included = Set(ids)
+        let mergedOrder = ids + (try store.photoOrder(day: day)).filter { !included.contains($0) }
+        try store.savePhotoOrder(day: day, ids: mergedOrder)
+        return ["photoOrder": mergedOrder]
     }
 
     private func photoAccess() -> String {
@@ -356,48 +445,94 @@ final class ResourceConnections {
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         options.fetchLimit = offset + limit
         let assets = PHAsset.fetchAssets(with: options)
+        let analysisVersion = photoVisualAnalysisVersion
+        let openAIProvider = try? OpenAIProviderSettings.makeConnectedPhotosVisualDescriptionProvider()
         var result: [[String: Any]] = []
         for index in min(offset, assets.count)..<assets.count {
             let asset = assets.object(at: index)
             let version = asset.modificationDate?.timeIntervalSince1970 ?? 0
-            if let cached = reusable.first(where: { $0["id"] as? String == asset.localIdentifier && $0["assetVersion"] as? Double == version && $0["favorite"] as? Bool == asset.isFavorite }) {
-                result.append(cached); continue
+            if let cached = reusable.first(where: {
+                $0["id"] as? String == asset.localIdentifier && $0["assetVersion"] as? Double == version &&
+                $0["favorite"] as? Bool == asset.isFavorite && (!analyzeVisuals || (
+                    $0["visualAnalyzed"] as? Bool == true && $0["visualAnalysisVersion"] as? Int == analysisVersion
+                )) && (!preferences.bool(forKey: photoLocationContextKey) || asset.location == nil || $0["locationMetadataChecked"] as? Bool == true)
+            }) {
+                var reusablePhoto = cached
+                if preferences.bool(forKey: photoLocationContextKey) { reusablePhoto["locationMetadataChecked"] = true }
+                result.append(reusablePhoto); continue
             }
             guard let data = await thumbnailData(for: asset),
                   let date = asset.creationDate else { continue }
             let clues: String?
             if !analyzeVisuals { clues = nil }
-            else if let cached = visualCache[asset.localIdentifier], cached.0 == asset.modificationDate { clues = cached.1 }
+            else if let cached = visualCache[asset.localIdentifier], cached.0 == asset.modificationDate, cached.1 == analysisVersion { clues = cached.2 }
             else {
                 clues = await Task.detached(priority: .utility) {
-                    try? OnDeviceVisualAnalyzer().analyze(imageData: data)
+                    try? await OnDeviceVisualAnalyzer().analyze(imageData: data, openAIProvider: openAIProvider)
                 }.value
                 if visualCache.count > 200 { visualCache.removeAll() }
-                visualCache[asset.localIdentifier] = (asset.modificationDate, clues)
+                visualCache[asset.localIdentifier] = (asset.modificationDate, analysisVersion, clues)
             }
-            result.append(["id": asset.localIdentifier,
+            let wantsLocationContext = preferences.bool(forKey: photoLocationContextKey)
+            let locationLabel = wantsLocationContext ? await photoPlaceLabel(for: asset.location) : nil
+            var photo: [String: Any] = ["id": asset.localIdentifier,
                            "assetVersion": version,
                            "analysisText": clues ?? "",
+                           "visualAnalyzed": analyzeVisuals,
+                           "visualAnalysisVersion": analyzeVisuals ? analysisVersion : 0,
                            "thumbnail": "data:image/jpeg;base64," + data.base64EncodedString(),
                            "createdAt": ISO8601DateFormatter().string(from: date),
                            "favorite": asset.isFavorite,
-                           "kind": asset.mediaType == .video ? "video" : "photo"])
+                           "kind": asset.mediaType == .video ? "video" : "photo"]
+            if wantsLocationContext {
+                photo["locationMetadataChecked"] = true
+                if let locationLabel { photo["locationLabel"] = locationLabel }
+            }
+            result.append(photo)
         }
         return (result, totalCount)
+    }
+
+    private func hasPhotoLocationMetadata(_ raw: [String: Any]) -> Bool {
+        (raw["photos"] as? [[String: Any]] ?? []).allSatisfy { $0["locationMetadataChecked"] as? Bool == true }
+    }
+
+    private func photoPlaceLabel(for location: CLLocation?) async -> String? {
+        guard let location else { return nil }
+        let key = String(format: "%.2f,%.2f", location.coordinate.latitude, location.coordinate.longitude)
+        if let cached = photoPlaceCache[key] { return cached }
+        if photoPlaceMisses.contains(key) { return nil }
+        let geocoder = CLGeocoder()
+        do {
+            let placemarks = try await geocoder.reverseGeocodeLocation(location)
+            guard let placemark = placemarks.first else { photoPlaceMisses.insert(key); return nil }
+            // Keep only a broad locality label; never expose or persist the exact coordinate.
+            let locality = placemark.locality ?? placemark.subAdministrativeArea
+            let region = placemark.administrativeArea ?? placemark.country
+            let label = [locality, region].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }.reduce(into: [String]()) { parts, value in if !parts.contains(value) { parts.append(value) } }
+                .joined(separator: ", ")
+            guard !label.isEmpty else { photoPlaceMisses.insert(key); return nil }
+            photoPlaceCache[key] = label
+            return label
+        } catch {
+            photoPlaceMisses.insert(key)
+            return nil
+        }
     }
 
     private func thumbnailData(for asset: PHAsset) async -> Data? {
         await withCheckedContinuation { continuation in
             let options = PHImageRequestOptions()
-            // Opportunistic delivery gives us a fast, usable rendition while an
-            // iCloud original is still downloading. Keep it as a fallback, but
-            // prefer the final quality rendition if PhotoKit provides one.
+            // Opportunistic delivery gives us a bounded mid-resolution rendition
+            // for both preview and local recognition; prefer final quality over
+            // an early degraded frame when PhotoKit provides one.
             options.deliveryMode = .opportunistic
-            options.resizeMode = .fast
+            options.resizeMode = .exact
             options.isNetworkAccessAllowed = true // Allows a small rendition to load from iCloud when needed.
             let gate = PhotoPreviewReply(continuation)
             let requestID = PHImageManager.default().requestImage(for: asset,
-                                                  targetSize: CGSize(width: 240, height: 240),
+                                                  targetSize: CGSize(width: 768, height: 768),
                                                   contentMode: .aspectFit,
                                                   options: options) { image, info in
                 let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) == true
@@ -411,7 +546,7 @@ final class ResourceConnections {
                 guard let destination = CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil) else {
                     gate.finish(nil); return
                 }
-                CGImageDestinationAddImage(destination, cgImage, [kCGImageDestinationLossyCompressionQuality: 0.72] as CFDictionary)
+                CGImageDestinationAddImage(destination, cgImage, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)
                 guard CGImageDestinationFinalize(destination) else {
                     if !isDegraded { gate.finish(nil) }
                     return

@@ -1,12 +1,12 @@
 import {useEffect,useState} from 'react';
 import {call,isNative} from './bridge';
-import {daySummary,dateFor} from './journal';
+import {daySummary,dateFor,photoContextClues} from './journal';
 import {recordingAccounts} from './speech';
 import type {Day,DayPhoto,Entry,MediaAsset,MonthlySynopsisBullet} from '../../../packages/contracts/bridge';
 
 type MonthPhoto={day:string;src:string;alt:string};
 type Props={month:string;days:Day[];revision:number;today:string;photosEnabled:boolean;syncing:boolean};
-type LoadedDay={day:string;entries:Entry[];assets:MediaAsset[];photos:DayPhoto[];photoCount:number;headlinePhotoID:string|null;override:{title:string;detail:string}|null};
+type LoadedDay={day:string;entries:Entry[];assets:MediaAsset[];photos:DayPhoto[];photoCount:number;photoOrder:string[];override:{title:string;detail:string}|null};
 async function sourceFingerprint(value:string){
   const bytes=new TextEncoder().encode(value);
   try{const digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');}
@@ -36,10 +36,10 @@ export default function MonthlySynopsis({month,days,revision,today,photosEnabled
           const [entries,assets,context,override]=await Promise.all([
             hasSavedDay?call('journal.getDay',{day}):Promise.resolve([]),
             hasSavedDay?call('media.list',{day}):Promise.resolve([]),
-            photosEnabled?call('resources.day',{day,previewLimit:1}):Promise.resolve({photos:[],photoCount:0,headlinePhotoID:null}),
+            photosEnabled?call('resources.day',{day,previewLimit:12}):Promise.resolve({photos:[],photoCount:0,photoOrder:[]}),
             hasSavedDay?call('journal.getSummaryOverride',{day}):Promise.resolve(null),
           ]);
-          return {day,entries,assets,photos:context.photos,photoCount:context.photoCount,headlinePhotoID:context.headlinePhotoID,override};
+          return {day,entries,assets,photos:context.photos,photoCount:context.photoCount,photoOrder:context.photoOrder,override};
         }));
         loaded.push(...results);
       }
@@ -47,7 +47,7 @@ export default function MonthlySynopsis({month,days,revision,today,photosEnabled
         day:item.day,
         entries:item.entries.map(entry=>[entry.id,entry.revision,entry.allowsAI]),
         assets:item.assets.map(asset=>[asset.id,asset.kind,asset.contentDigest??'',asset.analysisRevision??0,asset.allowsAI??false,asset.transcript??'',asset.analysisText??'']),
-        photos:[item.photoCount,item.headlinePhotoID,...item.photos.map(photo=>[photo.id,photo.createdAt,photo.analysisText??''])],
+        photos:[item.photoCount,item.photoOrder,...item.photos.map(photo=>[photo.id,photo.createdAt,photo.analysisText??'',photo.locationLabel??''])],
         override:item.override?[item.override.title,item.override.detail]:null,
       }));
       const fingerprint=await sourceFingerprint(JSON.stringify(sourceSnapshot));
@@ -55,8 +55,8 @@ export default function MonthlySynopsis({month,days,revision,today,photosEnabled
       let savedBullets=cached?.bullets;
       if(!savedBullets){
         savedBullets=loaded.flatMap(item=>{
-          const photoClues=item.photos.flatMap(photo=>photo.analysisText?[photo.analysisText]:[]);
-          const accountPhotos=item.assets.filter(asset=>asset.kind==='photo'&&asset.analysisText).map(asset=>({body:asset.analysisText!,allowsAI:asset.allowsAI===true,visualSource:true,visualText:asset.analysisText,originalMediaSource:true,mediaKind:'photo'}));
+          const photoClues=photoContextClues(item.photos);
+          const accountPhotos=item.assets.filter(asset=>asset.kind==='photo'&&asset.analysisText).map(asset=>({body:asset.analysisText!,visualSource:true,visualText:asset.analysisText,originalMediaSource:true,mediaKind:'photo'}));
           const summary=item.override??daySummary([...item.entries,...recordingAccounts(item.assets),...accountPhotos],item.assets.length,{day:item.day,photos:item.photoCount,photoClues});
           if(!summary||!summary.detail.trim())return [];
           const date=dateFor(item.day).toLocaleDateString(undefined,{month:'short',day:'numeric'});
@@ -70,9 +70,10 @@ export default function MonthlySynopsis({month,days,revision,today,photosEnabled
       }
       const monthPhotos:MonthPhoto[]=[];
       for(const item of loaded){
-        const connected=item.photos.find(photo=>photo.id===item.headlinePhotoID)??item.photos[0];
+        const connected=item.photos[0];
         if(connected){monthPhotos.push({day:item.day,src:connected.thumbnail,alt:`Photo from ${dateFor(item.day).toLocaleDateString(undefined,{month:'long',day:'numeric'})}`});if(monthPhotos.length>=12)break;continue;}
-        const uploaded=item.headlinePhotoID?item.assets.find(asset=>asset.id===item.headlinePhotoID&&asset.kind==='photo'&&asset.hasPreview):item.assets.find(asset=>asset.kind==='photo'&&asset.hasPreview);
+        const ranks=new Map(item.photoOrder.map((id,index)=>[id,index]));
+        const uploaded=item.assets.filter(asset=>(asset.kind==='photo'||asset.kind==='video')&&asset.hasPreview).sort((a,b)=>(ranks.get(a.id)??Number.MAX_SAFE_INTEGER)-(ranks.get(b.id)??Number.MAX_SAFE_INTEGER)||a.createdAt.localeCompare(b.createdAt))[0];
         if(uploaded){try{const image=await call('media.preview',{id:uploaded.id});monthPhotos.push({day:item.day,src:`data:image/jpeg;base64,${image.base64}`,alt:`Uploaded photo from ${dateFor(item.day).toLocaleDateString(undefined,{month:'long',day:'numeric'})}`});}catch{}}
         if(monthPhotos.length>=12)break;
       }

@@ -10,12 +10,12 @@ export function readWeatherLocation(): WeatherLocation {
   return DEFAULT_WEATHER_LOCATION;
 }
 
-export async function findWeatherLocation(query:string):Promise<WeatherLocation>{
-  const url=new URL('https://geocoding-api.open-meteo.com/v1/search');url.searchParams.set('name',query);url.searchParams.set('count','1');url.searchParams.set('language','en');url.searchParams.set('format','json');
-  const response=await fetch(url);if(!response.ok)throw new Error('Could not find that weather location.');
-  const data=await response.json();const place=data.results?.[0];if(!place)throw new Error('No matching city found. Try adding a state or country.');
-  const name=[place.name,place.admin1,place.country].filter(Boolean).join(', ');
-  return {name,latitude:place.latitude,longitude:place.longitude};
+export async function searchWeatherLocations(query:string):Promise<WeatherLocation[]>{
+  const value=query.trim();if(!value)throw new Error('Enter a city or place to search.');
+  const url=new URL('https://geocoding-api.open-meteo.com/v1/search');url.searchParams.set('name',value);url.searchParams.set('count','8');url.searchParams.set('language','en');url.searchParams.set('format','json');
+  const response=await fetch(url);if(!response.ok)throw new Error('Could not search for weather locations.');
+  const data=await response.json();const places=Array.isArray(data.results)?data.results:[];
+  return places.map((place:{name:string;admin1?:string;country?:string;latitude:number;longitude:number})=>({name:[place.name,place.admin1,place.country].filter(Boolean).join(', '),latitude:place.latitude,longitude:place.longitude}));
 }
 
 export function saveWeatherLocation(location:WeatherLocation){localStorage.setItem(locationKey,JSON.stringify(location));}

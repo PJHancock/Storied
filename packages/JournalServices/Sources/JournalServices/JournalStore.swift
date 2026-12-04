@@ -12,10 +12,18 @@ public struct Entry: Codable, Equatable {
     public let day: String
     public let body: String
     public let timezone: String
-    public let allowsAI: Bool
+    public var allowsAI: Bool
     public let revision: Int
     public let createdAt: String
     public let updatedAt: String
+}
+public struct EntrySourceLink: Codable, Equatable, Sendable {
+    public let entryID: String
+    public let sourceKind: String
+    public let sourceOrigin: String
+    public let sourceID: String
+    public let sourceDay: String
+    public let sourceRevision: String
 }
 public struct MediaAsset: Codable, Equatable {
     public let id: String
@@ -31,6 +39,19 @@ public struct MediaAsset: Codable, Equatable {
     public var analysisRevision: Int? = nil
     public var contentDigest: String? = nil
     public let createdAt: String
+}
+public struct RecentlyDeletedItem: Codable, Equatable {
+    public let id: String
+    public let kind: String
+    public let day: String
+    public let deletedAt: String
+    public let expiresAt: String
+    public let body: String?
+    public let filename: String?
+}
+public enum RestoredDeletedItem {
+    case text(Entry)
+    case media(MediaAsset)
 }
 public struct DaySummaryOverride: Codable, Equatable {
     public let day: String
@@ -64,6 +85,14 @@ public struct JournalContextItem: Codable, Equatable {
     public let details: String
     public let revision: Int
 }
+public struct WritingTemplate: Codable, Equatable {
+    public let id: String
+    public let kind: String
+    public let title: String
+    public let content: String
+    public let revision: Int
+    public let updatedAt: String
+}
 /// Serialized access is supplied by the host; no arbitrary paths or SQL cross the bridge.
 public final class JournalStore {
     private var db: OpaquePointer?
@@ -71,7 +100,7 @@ public final class JournalStore {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         guard sqlite3_open(directory.appendingPathComponent("journal.sqlite").path, &db) == SQLITE_OK else { throw ServiceError("storage", "Could not open the journal.") }
         let schemaVersion = try rows("PRAGMA user_version").first.flatMap(Int.init) ?? 0
-        guard schemaVersion <= 9 else {
+        guard schemaVersion <= 14 else {
             sqlite3_close(db); db = nil
             throw ServiceError("newerDatabase", "This journal was created by a newer app version. Open it with that version.")
         }
@@ -88,12 +117,35 @@ public final class JournalStore {
         try exec("CREATE TABLE IF NOT EXISTS hidden_context_items(day TEXT NOT NULL, source TEXT NOT NULL, item_id TEXT NOT NULL, PRIMARY KEY(day,source,item_id))")
         try exec("CREATE TABLE IF NOT EXISTS generated_summary_cache(cache_key TEXT PRIMARY KEY, digest TEXT NOT NULL, payload TEXT NOT NULL)")
         try exec("CREATE TABLE IF NOT EXISTS connected_day_cache(day TEXT PRIMARY KEY, synced_at TEXT NOT NULL, payload TEXT NOT NULL)")
+        try exec("CREATE TABLE IF NOT EXISTS recently_deleted(id TEXT NOT NULL, kind TEXT NOT NULL, day TEXT NOT NULL, payload TEXT NOT NULL, deleted_at REAL NOT NULL, expires_at REAL NOT NULL, PRIMARY KEY(kind,id))")
+        try exec("CREATE INDEX IF NOT EXISTS recently_deleted_expiry ON recently_deleted(expires_at)")
+        try exec("CREATE TABLE IF NOT EXISTS entry_source_links(entry_id TEXT PRIMARY KEY, source_kind TEXT NOT NULL, source_origin TEXT NOT NULL, source_id TEXT NOT NULL, source_day TEXT NOT NULL, source_revision TEXT NOT NULL)")
         if schemaVersion < 9 {
             try exec("CREATE TABLE IF NOT EXISTS journal_preferences(name TEXT PRIMARY KEY, value TEXT NOT NULL)")
             try exec("CREATE TABLE IF NOT EXISTS journal_context_items(id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
             try exec("CREATE TABLE IF NOT EXISTS day_context_links(day TEXT NOT NULL, context_id TEXT NOT NULL, PRIMARY KEY(day,context_id))")
         }
-        try exec("PRAGMA user_version=9")
+        if schemaVersion < 10 {
+            try transaction {
+                for payload in try rows("SELECT payload FROM media_assets") {
+                    var value = try JSONDecoder().decode(MediaAsset.self, from: Data(payload.utf8))
+                    if value.allowsAI == nil {
+                        value.allowsAI = true
+                        let encoded = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+                        try exec("UPDATE media_assets SET payload=? WHERE id=?", [encoded, value.id])
+                    }
+                }
+                try exec("PRAGMA user_version=10")
+            }
+        }
+        if schemaVersion < 12 { try exec("PRAGMA user_version=12") }
+        if schemaVersion < 13 {
+            try transaction {
+                try exec("CREATE TABLE IF NOT EXISTS writing_templates(id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('prompt','entry')), title TEXT NOT NULL, content TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision > 0), updated_at TEXT NOT NULL)")
+                try exec("PRAGMA user_version=13")
+            }
+        }
+        if schemaVersion < 14 { try exec("PRAGMA user_version=14") }
     }
     deinit { sqlite3_close(db) }
     private func exec(_ sql: String, _ values: [String] = []) throws { _ = try rows(sql, values) }
@@ -111,6 +163,25 @@ public final class JournalStore {
             if status == SQLITE_DONE { return output }
             guard status == SQLITE_ROW else { throw ServiceError("storage", "Could not complete journal operation.") }
             if let text = sqlite3_column_text(stmt, 0) { output.append(String(decoding: Data(bytes: text, count: Int(sqlite3_column_bytes(stmt, 0))), as: UTF8.self)) }
+        }
+    }
+    private func recordRows(_ sql: String, _ values: [String] = []) throws -> [[String]] {
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { throw ServiceError("storage", "Could not prepare journal operation.") }
+        defer { sqlite3_finalize(stmt) }
+        for (offset, value) in values.enumerated() {
+            let result = value.withCString { sqlite3_bind_text(stmt, Int32(offset+1), $0, Int32(value.utf8.count), unsafeBitCast(-1, to: sqlite3_destructor_type.self)) }
+            guard result == SQLITE_OK else { throw ServiceError("storage", "Could not bind journal operation.") }
+        }
+        var output: [[String]] = []
+        while true {
+            let status = sqlite3_step(stmt)
+            if status == SQLITE_DONE { return output }
+            guard status == SQLITE_ROW else { throw ServiceError("storage", "Could not complete journal operation.") }
+            output.append((0..<sqlite3_column_count(stmt)).map { index in
+                guard let text = sqlite3_column_text(stmt, index) else { return "" }
+                return String(decoding: Data(bytes: text, count: Int(sqlite3_column_bytes(stmt, index))), as: UTF8.self)
+            })
         }
     }
     private func transaction<T>(_ work: () throws -> T) throws -> T {
@@ -132,6 +203,23 @@ public final class JournalStore {
         guard let payload = try rows("SELECT payload FROM connected_day_cache WHERE day=?", [day]).first,
               let syncedAt = try rows("SELECT synced_at FROM connected_day_cache WHERE day=?", [day]).first else { return nil }
         return (syncedAt, payload)
+    }
+    public func connectedDayCaches() throws -> [(day: String, payload: String)] {
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "SELECT day,payload FROM connected_day_cache ORDER BY day", -1, &stmt, nil) == SQLITE_OK else {
+            throw ServiceError("storage", "Could not read connected day search data.")
+        }
+        defer { sqlite3_finalize(stmt) }
+        var output: [(String, String)] = []
+        while true {
+            let status = sqlite3_step(stmt)
+            if status == SQLITE_DONE { return output }
+            guard status == SQLITE_ROW else { throw ServiceError("storage", "Could not read connected day search data.") }
+            guard let dayPointer = sqlite3_column_text(stmt, 0), let payloadPointer = sqlite3_column_text(stmt, 1) else { continue }
+            let day = String(cString: dayPointer)
+            let payload = String(decoding: Data(bytes: payloadPointer, count: Int(sqlite3_column_bytes(stmt, 1))), as: UTF8.self)
+            output.append((day, payload))
+        }
     }
     public func saveConnectedDayCache(day: String, syncedAt: String, payload: String) throws {
         try Self.validateDay(day)
@@ -239,7 +327,9 @@ public final class JournalStore {
     public func entries(day: String? = nil) throws -> [Entry] {
         let result = try day.map { try rows("SELECT payload FROM entries WHERE day=? ORDER BY id", [$0]) }
             ?? rows("SELECT payload FROM entries ORDER BY day DESC, id")
-        return try result.map { try JSONDecoder().decode(Entry.self, from: Data($0.utf8)) }
+        return try result.map { payload in
+            try JSONDecoder().decode(Entry.self, from: Data(payload.utf8))
+        }
     }
     private func entry(_ id: String) throws -> Entry? {
         guard let data = try rows("SELECT payload FROM entries WHERE id=?", [id]).first else { return nil }
@@ -273,12 +363,108 @@ public final class JournalStore {
             return value
         }
     }
+    public func createInterviewEntry(id: String, day: String, body: String, timezone: String,
+                                     sourceKind: String, sourceOrigin: String, sourceID: String,
+                                     sourceDay: String, sourceRevision: String) throws -> Entry {
+        try Self.validateDay(day); try Self.validateDay(sourceDay)
+        guard let uuid = UUID(uuidString: id), TimeZone(identifier: timezone) != nil,
+              !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, body.utf8.count <= 100_000,
+              ["photo", "calendar"].contains(sourceKind),
+              (sourceKind == "photo" && ["upload", "library"].contains(sourceOrigin) || sourceKind == "calendar" && sourceOrigin == "library"),
+              !sourceID.isEmpty, sourceID.utf8.count <= 500,
+              !sourceRevision.isEmpty, sourceRevision.utf8.count <= 500 else {
+            throw ServiceError("invalid", "Supply a valid recollection and selected source.")
+        }
+        let id = uuid.uuidString
+        return try transaction {
+            if let existing = try entry(id) {
+                let link = try recordRows("SELECT source_kind,source_origin,source_id,source_day,source_revision FROM entry_source_links WHERE entry_id=?", [id]).first ?? []
+                guard existing.revision == 1, existing.day == day, existing.body == body, existing.timezone == timezone,
+                      link == [sourceKind, sourceOrigin, sourceID, sourceDay, sourceRevision] else {
+                    throw ServiceError("conflict", "This recollection identifier is already in use.")
+                }
+                return existing
+            }
+            let now = ISO8601DateFormatter().string(from: Date())
+            let saved = Entry(id: id, day: day, body: body, timezone: timezone, allowsAI: true,
+                              revision: 1, createdAt: now, updatedAt: now)
+            try write(saved)
+            try exec("INSERT INTO entry_source_links(entry_id,source_kind,source_origin,source_id,source_day,source_revision) VALUES(?,?,?,?,?,?)",
+                     [id, sourceKind, sourceOrigin, sourceID, sourceDay, sourceRevision])
+            try exec("DELETE FROM day_summary_overrides WHERE day=?", [day])
+            return saved
+        }
+    }
     public func delete(id: String, expectedRevision: Int) throws {
         try transaction {
             guard let uuid = UUID(uuidString: id), let old = try entry(uuid.uuidString), old.revision == expectedRevision else { throw ServiceError("staleRevision", "This memory changed or was removed. Reload before deleting.") }
+            let now = Date().timeIntervalSince1970
+            let payload = String(decoding: try JSONEncoder().encode(old), as: UTF8.self)
+            try exec("INSERT INTO recently_deleted(id,kind,day,payload,deleted_at,expires_at) VALUES(?,?,?,?,?,?)", [old.id, "text", old.day, payload, String(now), String(now + 7 * 24 * 60 * 60)])
+            try exec("DELETE FROM entry_source_links WHERE entry_id=?", [uuid.uuidString])
             try exec("DELETE FROM entries WHERE id=?", [uuid.uuidString])
             try exec("DELETE FROM semantic_embeddings WHERE source_id=?", [uuid.uuidString])
             try exec("DELETE FROM day_summary_overrides WHERE day=?", [old.day])
+            try exec("DELETE FROM generated_summary_cache")
+        }
+    }
+    public func recentlyDeleted() throws -> [RecentlyDeletedItem] {
+        let records = try recordRows("SELECT id,kind,day,payload,deleted_at,expires_at FROM recently_deleted ORDER BY deleted_at DESC")
+        let formatter = ISO8601DateFormatter()
+        return try records.map { row in
+            guard row.count == 6, let deletedAt = Double(row[4]), let expiresAt = Double(row[5]) else { throw ServiceError("storage", "A Recently Deleted item is invalid.") }
+            let payload = Data(row[3].utf8)
+            if row[1] == "text" {
+                let entry = try JSONDecoder().decode(Entry.self, from: payload)
+                let excerpt = String(entry.body.prefix(240))
+                return RecentlyDeletedItem(id: row[0], kind: row[1], day: row[2], deletedAt: formatter.string(from: Date(timeIntervalSince1970: deletedAt)), expiresAt: formatter.string(from: Date(timeIntervalSince1970: expiresAt)), body: excerpt, filename: nil)
+            }
+            let asset = try JSONDecoder().decode(MediaAsset.self, from: payload)
+            return RecentlyDeletedItem(id: row[0], kind: asset.kind, day: row[2], deletedAt: formatter.string(from: Date(timeIntervalSince1970: deletedAt)), expiresAt: formatter.string(from: Date(timeIntervalSince1970: expiresAt)), body: nil, filename: asset.filename)
+        }
+    }
+    public func deletedMediaAssets() throws -> [MediaAsset] {
+        try recordRows("SELECT payload FROM recently_deleted WHERE kind IN ('photo','audio','video')").compactMap { row in
+            guard let payload = row.first else { return nil }
+            return try JSONDecoder().decode(MediaAsset.self, from: Data(payload.utf8))
+        }
+    }
+    public func expiredDeletedMediaIDs(now: Date = Date()) throws -> [String] {
+        try recordRows("SELECT id FROM recently_deleted WHERE kind IN ('photo','audio','video') AND expires_at<=?", [String(now.timeIntervalSince1970)]).compactMap(\.first)
+    }
+    @discardableResult public func purgeExpiredDeleted(now: Date = Date()) throws -> [String] {
+        try transaction {
+            let records = try recordRows("SELECT id,kind FROM recently_deleted WHERE expires_at<=?", [String(now.timeIntervalSince1970)])
+            for record in records where record.count == 2 {
+                if record[1] == "text" { try exec("DELETE FROM entry_source_links WHERE entry_id=?", [record[0]]) }
+                try exec("DELETE FROM recently_deleted WHERE id=? AND kind=?", [record[0], record[1]])
+            }
+            return records.compactMap { $0.count == 2 && ["photo", "audio", "video"].contains($0[1]) ? $0[0] : nil }
+        }
+    }
+    public func restoreRecentlyDeleted(id: String, kind: String) throws -> RestoredDeletedItem {
+        guard ["text", "photo", "audio", "video"].contains(kind), let uuid = UUID(uuidString: id) else { throw ServiceError("invalid", "Choose a valid Recently Deleted memory.") }
+        return try transaction {
+            guard let record = try recordRows("SELECT day,payload FROM recently_deleted WHERE id=? AND kind=? AND expires_at>?", [uuid.uuidString, kind, String(Date().timeIntervalSince1970)]).first, record.count == 2 else {
+                throw ServiceError("notFound", "This memory has expired from Recently Deleted.")
+            }
+            let restored: RestoredDeletedItem
+            if kind == "text" {
+                let entry = try JSONDecoder().decode(Entry.self, from: Data(record[1].utf8))
+                guard try self.entry(entry.id) == nil else { throw ServiceError("conflict", "A memory with this identifier already exists.") }
+                try write(entry)
+                restored = .text(entry)
+            } else {
+                let asset = try JSONDecoder().decode(MediaAsset.self, from: Data(record[1].utf8))
+                guard asset.kind == kind, try mediaAsset(id: asset.id) == nil else { throw ServiceError("conflict", "This attachment can no longer be restored.") }
+                let payload = String(decoding: try JSONEncoder().encode(asset), as: UTF8.self)
+                try exec("INSERT INTO media_assets(id,day,payload) VALUES(?,?,?)", [asset.id, asset.day, payload])
+                restored = .media(asset)
+            }
+            try exec("DELETE FROM recently_deleted WHERE id=? AND kind=?", [uuid.uuidString, kind])
+            try exec("DELETE FROM day_summary_overrides WHERE day=?", [record[0]])
+            try exec("DELETE FROM generated_summary_cache")
+            return restored
         }
     }
     public func draft(day: String) throws -> String { try Self.validateDay(day); return try rows("SELECT body FROM drafts WHERE day=?", [day]).first ?? "" }
@@ -339,6 +525,21 @@ public final class JournalStore {
         try Self.validateDay(day)
         guard let payload = try rows("SELECT value FROM journal_preferences WHERE name=?", ["weather_location:" + day]).first else { return nil }
         return try JSONDecoder().decode(DayWeatherLocation.self, from: Data(payload.utf8))
+    }
+    public func defaultWeatherLocation() throws -> DayWeatherLocation? {
+        guard let payload = try rows("SELECT value FROM journal_preferences WHERE name='default_weather_location'").first else { return nil }
+        return try JSONDecoder().decode(DayWeatherLocation.self, from: Data(payload.utf8))
+    }
+    public func saveDefaultWeatherLocation(name: String, latitude: Double, longitude: Double) throws -> DayWeatherLocation {
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty, cleanName.count <= 160, cleanName.utf8.count <= 400,
+              latitude.isFinite, (-90...90).contains(latitude), longitude.isFinite, (-180...180).contains(longitude) else {
+            throw ServiceError("invalid", "Choose a valid default weather location.")
+        }
+        let location = DayWeatherLocation(name: cleanName, latitude: latitude, longitude: longitude)
+        let payload = String(decoding: try JSONEncoder().encode(location), as: UTF8.self)
+        try exec("INSERT INTO journal_preferences(name,value) VALUES('default_weather_location',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", [payload])
+        return location
     }
     public func saveDayWeatherLocation(day: String, name: String, latitude: Double, longitude: Double) throws -> DayWeatherLocation {
         try Self.validateDay(day)
@@ -413,6 +614,25 @@ public final class JournalStore {
             try exec("DELETE FROM journal_preferences WHERE name=?", [name])
         }
     }
+    public func photoOrder(day: String) throws -> [String] {
+        try Self.validateDay(day)
+        guard let payload = try rows("SELECT value FROM journal_preferences WHERE name=?", ["photo_order:" + day]).first else { return [] }
+        return (try? JSONDecoder().decode([String].self, from: Data(payload.utf8))) ?? []
+    }
+    public func savePhotoOrder(day: String, ids: [String]) throws {
+        try Self.validateDay(day)
+        guard ids.count <= 100, Set(ids).count == ids.count,
+              ids.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 500 }) else {
+            throw ServiceError("invalid", "Photo order is invalid.")
+        }
+        let name = "photo_order:" + day
+        guard !ids.isEmpty else {
+            try exec("DELETE FROM journal_preferences WHERE name=?", [name])
+            return
+        }
+        let payload = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
+        try exec("INSERT INTO journal_preferences(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", [name, payload])
+    }
     public func journalContextItems() throws -> [JournalContextItem] {
         try rows("SELECT payload FROM journal_context_items ORDER BY id").map { try JSONDecoder().decode(JournalContextItem.self, from: Data($0.utf8)) }
     }
@@ -456,6 +676,49 @@ public final class JournalStore {
             }
             try exec("DELETE FROM day_context_links WHERE context_id=?", [id])
             try exec("DELETE FROM journal_context_items WHERE id=?", [id])
+        }
+    }
+    public func writingTemplates() throws -> [WritingTemplate] {
+        try recordRows("SELECT id,kind,title,content,revision,updated_at FROM writing_templates ORDER BY kind ASC, title COLLATE NOCASE ASC, id ASC").map { row in
+            guard row.count == 6, let revision = Int(row[4]), revision > 0 else { throw ServiceError("storage", "A writing template is invalid.") }
+            return WritingTemplate(id: row[0], kind: row[1], title: row[2], content: row[3], revision: revision, updatedAt: row[5])
+        }
+    }
+    public func saveWritingTemplate(id: String, kind: String, title: String, content: String, expectedRevision: Int?) throws -> WritingTemplate {
+        guard let uuid = UUID(uuidString: id), ["prompt", "entry"].contains(kind) else { throw ServiceError("invalid", "Choose a valid writing template.") }
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanContent = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        let maximumContentBytes = kind == "prompt" ? 1_000 : 5_000
+        guard !cleanTitle.isEmpty, cleanTitle.utf8.count <= 120,
+              !cleanContent.isEmpty, cleanContent.utf8.count <= maximumContentBytes else {
+            throw ServiceError("invalid", kind == "prompt" ? "Prompts need a title and content, with a maximum length of 1 KB." : "Entry templates need a title and content, with a maximum length of 5 KB.")
+        }
+        return try transaction {
+            let templateID = uuid.uuidString
+            let existingRevision = try recordRows("SELECT revision FROM writing_templates WHERE id=?", [templateID]).first?.first.flatMap(Int.init)
+            let nextRevision: Int
+            if let expectedRevision {
+                guard let existingRevision, existingRevision == expectedRevision else { throw ServiceError("staleRevision", "This template changed. Reload before saving.") }
+                nextRevision = existingRevision + 1
+            } else {
+                guard existingRevision == nil else { throw ServiceError("conflict", "A template with this identifier already exists.") }
+                let count = try rows("SELECT COUNT(*) FROM writing_templates").first.flatMap(Int.init) ?? 0
+                guard count < 60 else { throw ServiceError("limit", "You can save up to 60 writing templates.") }
+                nextRevision = 1
+            }
+            let updatedAt = ISO8601DateFormatter().string(from: Date())
+            try exec("INSERT INTO writing_templates(id,kind,title,content,revision,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind,title=excluded.title,content=excluded.content,revision=excluded.revision,updated_at=excluded.updated_at", [templateID, kind, cleanTitle, cleanContent, String(nextRevision), updatedAt])
+            return WritingTemplate(id: templateID, kind: kind, title: cleanTitle, content: cleanContent, revision: nextRevision, updatedAt: updatedAt)
+        }
+    }
+    public func deleteWritingTemplate(id: String, expectedRevision: Int) throws {
+        guard let uuid = UUID(uuidString: id) else { throw ServiceError("invalid", "Choose a valid writing template.") }
+        try transaction {
+            let templateID = uuid.uuidString
+            guard let existingRevision = try recordRows("SELECT revision FROM writing_templates WHERE id=?", [templateID]).first?.first.flatMap(Int.init), existingRevision == expectedRevision else {
+                throw ServiceError("staleRevision", "This template changed. Reload before deleting.")
+            }
+            try exec("DELETE FROM writing_templates WHERE id=?", [templateID])
         }
     }
     public func setDayJournalContext(day: String, contextID: String, linked: Bool) throws {
@@ -518,9 +781,17 @@ public final class JournalStore {
     public func setMediaAI(id: String, enabled: Bool) throws -> MediaAsset {
         try transaction {
             guard var asset = try mediaAsset(id: id) else { throw ServiceError("notFound", "Memory not found.") }
-            asset.allowsAI = enabled; asset.analysisRevision = (asset.analysisRevision ?? 0) + 1
-            if !enabled { asset.transcript = nil; asset.analysisText = nil; try exec("DELETE FROM semantic_embeddings WHERE source_id=?", [asset.id]) }
-            try updateMedia(asset); return asset
+            if asset.allowsAI != enabled {
+                asset.allowsAI = enabled
+                asset.analysisRevision = (asset.analysisRevision ?? 0) + 1
+                if !enabled {
+                    asset.transcript = nil
+                    asset.analysisText = nil
+                    try exec("DELETE FROM semantic_embeddings WHERE source_id=?", [asset.id])
+                }
+                try updateMedia(asset)
+            }
+            return asset
         }
     }
     public func saveMediaTranscript(source: MediaAsset, transcript: String) throws -> MediaAsset {
@@ -561,7 +832,11 @@ public final class JournalStore {
         if let day { try Self.validateDay(day) }
         let values = try day.map { try rows("SELECT payload FROM media_assets WHERE day=? ORDER BY rowid", [$0]) }
             ?? rows("SELECT payload FROM media_assets ORDER BY day DESC, rowid")
-        return try values.map { try JSONDecoder().decode(MediaAsset.self, from: Data($0.utf8)) }
+        return try values.map { payload in
+            var value = try JSONDecoder().decode(MediaAsset.self, from: Data(payload.utf8))
+            value.allowsAI = value.allowsAI ?? true
+            return value
+        }
     }
     public func saveSemanticEmbedding(id: String, type: String, revision: Int, model: String, vector: [Double]) throws {
         guard vector.count <= 4096, vector.allSatisfy(\.isFinite), model.utf8.count <= 120 else { throw ServiceError("invalid", "Invalid local embedding.") }
@@ -583,14 +858,20 @@ public final class JournalStore {
     }
     public func mediaAsset(id: String) throws -> MediaAsset? {
         guard let uuid = UUID(uuidString: id), let payload = try rows("SELECT payload FROM media_assets WHERE id=?", [uuid.uuidString]).first else { return nil }
-        return try JSONDecoder().decode(MediaAsset.self, from: Data(payload.utf8))
+        var value = try JSONDecoder().decode(MediaAsset.self, from: Data(payload.utf8))
+        value.allowsAI = value.allowsAI ?? true
+        return value
     }
     @discardableResult public func deleteMedia(id: String) throws -> MediaAsset {
         try transaction {
             guard let asset = try mediaAsset(id: id) else { throw ServiceError("notFound", "This attachment is no longer available.") }
+            let now = Date().timeIntervalSince1970
+            let payload = String(decoding: try JSONEncoder().encode(asset), as: UTF8.self)
+            try exec("INSERT INTO recently_deleted(id,kind,day,payload,deleted_at,expires_at) VALUES(?,?,?,?,?,?)", [asset.id, asset.kind, asset.day, payload, String(now), String(now + 7 * 24 * 60 * 60)])
             try exec("DELETE FROM media_assets WHERE id=?", [asset.id])
             try exec("DELETE FROM semantic_embeddings WHERE source_id=?", [asset.id])
             try exec("DELETE FROM day_summary_overrides WHERE day=?", [asset.day])
+            try exec("DELETE FROM generated_summary_cache")
             if try headlinePhotoID(day: asset.day) == asset.id { try saveHeadlinePhotoID(day: asset.day, photoID: nil) }
             return asset
         }

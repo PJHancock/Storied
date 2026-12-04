@@ -1,5 +1,5 @@
 import { VERSION, type Methods } from '../../../packages/contracts/bridge.ts';
-declare global { interface Window { webkit?: { messageHandlers?: { journal?: { postMessage: (request: unknown) => Promise<unknown> } } } } }
+declare global { interface Window { webkit?: { messageHandlers?: { journal?: { postMessage: (request: unknown) => Promise<unknown> }; phoneNavigation?: { postMessage: (state: unknown) => void } } } } }
 export const isNative = () => Boolean(window.webkit?.messageHandlers?.journal);
 const pendingDayReads = new Map<string, Promise<Methods['resources.day']['result']>>();
 export function call<K extends keyof Methods>(method: K, params: Methods[K]['params']): Promise<Methods[K]['result']> {
@@ -22,7 +22,7 @@ async function callNative<K extends keyof Methods>(method: K, params: Methods[K]
     if (method === 'journal.listDays' || method === 'journal.getDay') return [] as unknown as Methods[K]['result'];
     if (method === 'draft.get') return { body: '' } as Methods[K]['result'];
     if (method === 'backup.status') return {available:false,restoredReady:false} as Methods[K]['result'];
-    if (method === 'resources.status') return {photos:{enabled:false,access:'unavailable'},calendar:{enabled:false,access:'unavailable'}} as Methods[K]['result'];
+    if (method === 'resources.status') return {photos:{enabled:false,access:'unavailable',locationContextEnabled:false},calendar:{enabled:false,access:'unavailable'}} as Methods[K]['result'];
     if (method === 'resources.day') return {photos:[],photoCount:0,events:[],photosAccess:'unavailable',calendarAccess:'unavailable',weatherHidden:false} as unknown as Methods[K]['result'];
     if (method === 'media.list') return [] as unknown as Methods[K]['result'];
     if (method === 'search.query') return {hits:[],semanticAvailable:false} as Methods[K]['result'];
@@ -32,12 +32,14 @@ async function callNative<K extends keyof Methods>(method: K, params: Methods[K]
   let timer: ReturnType<typeof setTimeout>;
   const deadline = method === 'backup.export' || method === 'backup.restore' || method === 'backup.openFolder' ? 3600000
     : method === 'dictation.start' ? 120000
+    : method === 'interviewer.ask' || method === 'writing.generatePromptTemplate' ? 60000
     : (method === 'resources.sync' || method === 'resources.syncBatch') ? 300000
     : method === 'resources.day' ? 120000
     : 15000;
   const operation = method === 'resources.sync' ? 'Photos and calendar sync'
     : method === 'resources.day' ? 'Photos and calendar day load'
     : method === 'dictation.start' ? 'Dictation startup'
+    : method === 'writing.generatePromptTemplate' ? 'AI writing inspiration'
     : method;
   const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(operation + ' is taking longer than expected. It may still finish; check the current screen before retrying.')), deadline); });
   try {

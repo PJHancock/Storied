@@ -22,8 +22,9 @@ public struct SpeechJobStatus: Codable {
         self.store = store; self.library = library; self.processor = processor; self.semanticIndex = semanticIndex
     }
     public func start(id: String, purpose: String) throws -> SpeechJobStatus {
-        guard ["summary", "dictation"].contains(purpose), let source = try store.mediaAsset(id: id), ["audio", "video"].contains(source.kind),
-              purpose == "dictation" || source.allowsAI == true else { throw ServiceError("excluded", "Enable recording inclusion before transcription.") }
+        guard ["summary", "dictation"].contains(purpose), let source = try store.mediaAsset(id: id), ["audio", "video"].contains(source.kind) else {
+            throw ServiceError("invalid", "Choose an audio or video memory to transcribe.")
+        }
         guard tasks.isEmpty else { throw ServiceError("busy", "Another recording is being transcribed. Finish or cancel it first.") }
         let url = try library.analysisSource(id: id)
         if jobs.count >= 20 { jobs.removeAll() }
@@ -44,19 +45,30 @@ public struct SpeechJobStatus: Codable {
                 try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: folder.path)
                 #endif
                 try Task.checkCancellation()
-                let text = try await processor.transcribe(url: input) { [weak self] message in
-                    guard self?.jobs[jobID]?.state == "running" else { return }
-                    self?.jobs[jobID]?.message = message
+                let text: String
+                var transcriptionProvider = "On-device"
+                do {
+                    text = try await processor.transcribe(url: input) { [weak self] message in
+                        guard self?.jobs[jobID]?.state == "running" else { return }
+                        self?.jobs[jobID]?.message = message
+                    }
+                } catch {
+                    try Task.checkCancellation()
+                    guard source.kind == "audio", let provider = try OpenAIProviderSettings.makeAudioTranscriptionProvider() else { throw error }
+                    jobs[jobID]?.message = "On-device transcription was unavailable. Trying OpenAI transcription…"
+                    do {
+                        text = try await provider.transcribe(url: input, filename: source.filename)
+                        transcriptionProvider = "OpenAI"
+                    } catch let remoteError {
+                        throw ServiceError("transcription", "On-device transcription failed (\(error.localizedDescription)). OpenAI fallback failed (\(remoteError.localizedDescription)). The original recording remains saved.")
+                    }
                 }
                 try Task.checkCancellation()
                 guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.utf8.count <= 100_000 else { throw ServiceError("noSpeech", "The on-device recognizer returned no words. The original is still saved. This can happen with silence, unclear audio, or speech in a different language. If you can hear the words, add a transcript manually or retry with clearer audio.") }
                 guard try store.mediaAsset(id: source.id) == source else { throw ServiceError("staleRevision", "Recording changed or was removed while processing.") }
                 let asset = purpose == "summary" ? try store.saveMediaTranscript(source: source, transcript: text) : nil
-                if let asset, let revision = asset.analysisRevision {
-                    let indexedText = [asset.analysisText, asset.transcript].compactMap { $0 }.joined(separator: "\n")
-                    _ = try? semanticIndex.index(id: asset.id, type: asset.kind, revision: revision, text: indexedText)
-                }
-                jobs[jobID]?.state = "complete"; jobs[jobID]?.message = "Transcription complete. Recognition may contain mistakes."
+                if let asset { _ = try? semanticIndex.index(asset: asset) }
+                jobs[jobID]?.state = "complete"; jobs[jobID]?.message = "\(transcriptionProvider) transcription complete. Review recognized words for mistakes."
                 jobs[jobID]?.transcript = text; jobs[jobID]?.asset = asset
             } catch {
                 guard jobs[jobID]?.state != "cancelled" else { return }

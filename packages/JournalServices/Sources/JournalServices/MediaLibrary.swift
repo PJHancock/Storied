@@ -33,6 +33,7 @@ public final class MediaLibrary {
         stagingDirectory = vault.appendingPathComponent(".media-staging", isDirectory: true)
         try FileManager.default.createDirectory(at: mediaDirectory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try FileManager.default.createDirectory(at: stagingDirectory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try expireRecentlyDeleted()
         // Interrupted transfers are never treated as saved memories.
         for url in try FileManager.default.contentsOfDirectory(at: stagingDirectory, includingPropertiesForKeys: nil) {
             try? FileManager.default.removeItem(at: url)
@@ -41,6 +42,19 @@ public final class MediaLibrary {
 
     public func list(day: String) throws -> [MediaAsset] { try store.mediaAssets(day: day) }
     public func move(id: String, toDay: String) throws -> MediaAsset { try store.moveMedia(id: id, toDay: toDay) }
+    public func recentlyDeleted() throws -> [RecentlyDeletedItem] {
+        try expireRecentlyDeleted()
+        return try store.recentlyDeleted()
+    }
+    public func restoreRecentlyDeleted(id: String, kind: String) throws -> RestoredDeletedItem {
+        try expireRecentlyDeleted()
+        guard let uuid = UUID(uuidString: id), ["text", "photo", "audio", "video"].contains(kind) else { throw ServiceError("invalid", "Choose a valid Recently Deleted memory.") }
+        if kind != "text" {
+            let original = mediaDirectory.appendingPathComponent(uuid.uuidString + ".bin")
+            guard FileManager.default.fileExists(atPath: original.path) else { throw ServiceError("storage", "The original attachment is no longer available to restore.") }
+        }
+        return try store.restoreRecentlyDeleted(id: uuid.uuidString, kind: kind)
+    }
 
     public func begin(id: String, day: String, filename: String, mimeType: String, byteCount: Int, previewBase64: String?) throws -> String {
         try JournalStore.validateDay(day)
@@ -153,8 +167,17 @@ public final class MediaLibrary {
     }
 
     public func delete(id: String) throws {
-        let asset = try store.deleteMedia(id: id)
-        try? FileManager.default.removeItem(at: mediaDirectory.appendingPathComponent(asset.id + ".bin"))
-        try? FileManager.default.removeItem(at: mediaDirectory.appendingPathComponent(asset.id + ".preview.jpg"))
+        _ = try store.deleteMedia(id: id)
+    }
+
+    private func expireRecentlyDeleted() throws {
+        let expiredIDs = try store.expiredDeletedMediaIDs()
+        for id in expiredIDs {
+            for suffix in [".bin", ".preview.jpg"] {
+                let url = mediaDirectory.appendingPathComponent(id + suffix)
+                if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            }
+        }
+        _ = try store.purgeExpiredDeleted()
     }
 }

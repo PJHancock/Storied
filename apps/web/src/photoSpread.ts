@@ -8,6 +8,7 @@ export type SpreadPhoto = {
   assetID?: string;
   headline?: boolean;
   favorite?: boolean;
+  analysisText?: string;
 };
 
 /**

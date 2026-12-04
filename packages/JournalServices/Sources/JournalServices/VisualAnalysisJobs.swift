@@ -22,8 +22,8 @@ public struct VisualAnalysisJob: Codable {
     }
 
     public func start(id: String) throws -> VisualAnalysisJob {
-        guard let source = try store.mediaAsset(id: id), ["photo", "video"].contains(source.kind), source.allowsAI == true else {
-            throw ServiceError("excluded", "Enable visual clues for this photo or video before analyzing it.")
+        guard let source = try store.mediaAsset(id: id), ["photo", "video"].contains(source.kind) else {
+            throw ServiceError("invalid", "Choose a photo or video memory to analyze.")
         }
         guard tasks.isEmpty else { throw ServiceError("busy", "Another photo or video is being analyzed. Finish or cancel it first.") }
         let (url, kind, mimeType) = try library.visualSource(id: id)
@@ -38,17 +38,18 @@ public struct VisualAnalysisJob: Codable {
                 try Task.checkCancellation()
                 let result = try await OnDeviceVisualAnalyzer().analyze(url: url, kind: kind, mimeType: mimeType, openAIProvider: openAIProvider)
                 try Task.checkCancellation()
-                guard try store.mediaAsset(id: source.id) == source, source.allowsAI == true else {
-                    throw ServiceError("staleRevision", "The photo/video changed or was excluded. Retry its analysis.")
+                guard try store.mediaAsset(id: source.id) == source else {
+                    throw ServiceError("staleRevision", "The photo/video changed. Retry its analysis.")
                 }
                 let asset = try store.saveMediaAnalysis(source: source, text: result.text)
-                if let revision = asset.analysisRevision {
-                    let indexedText = [asset.analysisText, asset.transcript].compactMap { $0 }.joined(separator: "\n")
-                    _ = try? semanticIndex.index(id: asset.id, type: asset.kind, revision: revision, text: indexedText)
-                }
+                _ = try? semanticIndex.index(asset: asset)
                 jobs[jobID]?.state = "complete"
                 if let providerFailure = result.providerFailure {
-                    jobs[jobID]?.message = "OpenAI visual analysis failed (\(providerFailure)); saved local Vision clues only. Retry when ready."
+                    if result.provider == "Apple Intelligence" {
+                        jobs[jobID]?.message = "OpenAI visual analysis failed (\(providerFailure)); Apple on-device description and local Vision clues were saved."
+                    } else {
+                        jobs[jobID]?.message = "OpenAI visual analysis failed (\(providerFailure)); saved local Vision clues only. Retry when ready."
+                    }
                 } else if result.provider == "OpenAI" {
                     jobs[jobID]?.message = "OpenAI visual description and local Vision text/labels are ready. Review uncertain details."
                 } else if result.provider == "Apple Intelligence" {

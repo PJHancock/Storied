@@ -19,7 +19,10 @@ public final class Dispatcher {
             func revision() throws -> Int {
                 guard let n = params["expectedRevision"] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.rounded() == n.doubleValue, n.intValue >= 1 else { throw ServiceError("invalid", "Supply a valid revision.") }; return n.intValue
             }
-            func keys(_ allowed: Set<String>) throws { guard Set(params.keys) == allowed else { throw ServiceError("invalid", "Unexpected or missing parameters.") } }
+            func keys(_ required: Set<String>, optional: Set<String> = []) throws {
+                let supplied = Set(params.keys)
+                guard required.isSubset(of: supplied), supplied.isSubset(of: required.union(optional)) else { throw ServiceError("invalid", "Unexpected or missing parameters.") }
+            }
             func json<T: Encodable>(_ value: T) throws -> Any { try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) }
             let result: Any
             switch method {
@@ -50,20 +53,38 @@ public final class Dispatcher {
                 try keys(["day", "id", "linked"])
                 guard let linked = params["linked"] as? NSNumber, CFGetTypeID(linked) == CFBooleanGetTypeID() else { throw ServiceError("invalid", "Supply whether this context should be linked to the day.") }
                 try store.setDayJournalContext(day: text("day"), contextID: text("id"), linked: linked.boolValue); result = ["linked": linked.boolValue]
+            case "template.list":
+                try keys([]); result = try json(store.writingTemplates())
+            case "template.create":
+                try keys(["id", "kind", "title", "content"])
+                result = try json(store.saveWritingTemplate(id: text("id"), kind: text("kind"), title: text("title"), content: text("content"), expectedRevision: nil))
+            case "template.update":
+                try keys(["id", "kind", "title", "content", "expectedRevision"])
+                result = try json(store.saveWritingTemplate(id: text("id"), kind: text("kind"), title: text("title"), content: text("content"), expectedRevision: revision()))
+            case "template.delete":
+                try keys(["id", "expectedRevision"])
+                try store.deleteWritingTemplate(id: text("id"), expectedRevision: revision()); result = ["deleted": true]
             case "search.query":
-                try keys(["query", "scope"])
+                try keys(["query", "scope"], optional: ["fromDay", "toDay"])
                 let scope = try text("scope")
                 guard ["all", "visual", "other"].contains(scope) else { throw ServiceError("invalid", "Choose a supported search scope.") }
-                let response = try semanticIndex.search(text("query"), scope: scope)
+                let fromDay = params["fromDay"] == nil ? nil : try text("fromDay")
+                let toDay = params["toDay"] == nil ? nil : try text("toDay")
+                if let fromDay { try JournalStore.validateDay(fromDay) }
+                if let toDay { try JournalStore.validateDay(toDay) }
+                if let fromDay, let toDay, fromDay > toDay { throw ServiceError("invalid", "The start date must be on or before the end date.") }
+                let response = try semanticIndex.search(text("query"), scope: scope, fromDay: fromDay, toDay: toDay)
                 result = ["hits": try json(response.hits), "semanticAvailable": response.semanticAvailable] as [String: Any]
             case "system.capabilities":
                 try keys([])
                 result = ["storage": "native-sqlite", "contractVersion": 1, "media": true, "photos": true, "calendar": true, "weather": false, "ai": NLEmbedding.sentenceEmbedding(for: .english) != nil, "crossDeviceSync": ["provider": "CloudKit", "state": "not-configured", "message": "CloudKit sync is not active. This build has no registered CloudKit container or iCloud signing entitlements."], "message": "Semantic embeddings and Vision labels/OCR run on device. Apple Intelligence can add image descriptions on supported systems. Optional OpenAI summaries and uploaded-media descriptions can be enabled independently in Settings."] as [String: Any]
             case "journal.listDays":
                 try keys([])
-                var counts = Dictionary(grouping: try store.entries(), by: \.day).mapValues(\.count)
-                for attachment in try store.mediaAssets() { counts[attachment.day, default: 0] += 1 }
-                result = counts.map { ["day": $0.key, "count": $0.value] as [String: Any] }.sorted { ($0["day"] as! String) > ($1["day"] as! String) }
+                // Count only user-owned originals: saved journal entries and deliberately added media.
+                // Generated summaries, connected-library suggestions, and other context are excluded.
+                var originalMemoryCounts = Dictionary(grouping: try store.entries(), by: \.day).mapValues(\.count)
+                for attachment in try store.mediaAssets() { originalMemoryCounts[attachment.day, default: 0] += 1 }
+                result = originalMemoryCounts.map { ["day": $0.key, "count": $0.value] as [String: Any] }.sorted { ($0["day"] as! String) > ($1["day"] as! String) }
             case "journal.getDay":
                 try keys(["day"]); let day = try text("day"); try JournalStore.validateDay(day)
                 result = try json(store.entries(day: day))
@@ -108,6 +129,17 @@ public final class Dispatcher {
                 result = try json(store.saveDayWeatherLocation(day: text("day"), name: name, latitude: latitudeValue.doubleValue, longitude: longitudeValue.doubleValue))
             case "journal.clearDayWeatherLocation":
                 try keys(["day"]); try store.clearDayWeatherLocation(day: text("day")); result = ["cleared": true]
+            case "weather.location.get":
+                try keys([])
+                let value = try store.defaultWeatherLocation()
+                result = try value.map { try json($0) } ?? NSNull()
+            case "weather.location.set":
+                try keys(["location"])
+                guard let location = params["location"] as? [String: Any], Set(location.keys) == ["name", "latitude", "longitude"],
+                      let name = location["name"] as? String,
+                      let latitude = location["latitude"] as? NSNumber, CFGetTypeID(latitude) != CFBooleanGetTypeID(),
+                      let longitude = location["longitude"] as? NSNumber, CFGetTypeID(longitude) != CFBooleanGetTypeID() else { throw ServiceError("invalid", "Supply a valid default weather location.") }
+                result = try json(store.saveDefaultWeatherLocation(name: name, latitude: latitude.doubleValue, longitude: longitude.doubleValue))
             case "journal.hiddenAnniversaryDays":
                 try keys([]); result = try store.hiddenAnniversaryDays()
             case "journal.setAnniversaryHidden":

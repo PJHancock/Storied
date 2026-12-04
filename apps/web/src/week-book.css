@@ -164,7 +164,7 @@
 }
 
 /* The navigation sits above the cover; both page headers live inside the spread. */
-.week-view { width: 100%; max-width: min(100%, 1640px); min-width: 0; margin: 0 auto; }
+.week-view { position: relative; width: 100%; max-width: min(100%, 1640px); min-width: 0; margin: 0 auto; }
 .week-view > .week-adjustment { display: flex; justify-content: center; margin: 0 auto 12px; }
 .week-view .week-nav { margin: 0; }
 .week-view > .book-shell { width: 100%; max-width: none; padding: 0; overflow: visible; }
@@ -214,3 +214,407 @@
   .week-view > .weekly-highlight { background: Canvas; color: CanvasText; border-color: CanvasText; }
 }
 @media (prefers-reduced-motion: reduce) { .book-shell .week-page-actions .week-sync-spinner { animation: none; } }
+
+/* On wide Mac windows, float week navigation over the center of the book. */
+@media (min-width: 1051px) {
+  .week-view > .week-adjustment { position: absolute; top: 8px; left: 50%; z-index: 40; width: max-content; margin: 0; transform: translateX(-50%); }
+  .week-view > .week-adjustment .week-nav { padding: 2px; border-radius: 999px; background: #fbf7ec; box-shadow: 0 3px 12px #443a2633; }
+  .week-view > .week-adjustment .week-nav button { min-width: 34px; min-height: 34px; padding: 5px 8px; }
+}
+
+/* Let day photos extend beyond their text blocks while staying in normal flow. */
+.book-shell .book-spread .day-grid > .day-card.day-photo-placement-beside { display: flex; flex-direction: column; }
+.book-shell .book-spread .day-grid > .day-card .day-photo:not(.day-photo--headline),
+.book-shell .book-spread .day-grid > .day-card--photo-headline .day-photo--headline {
+  position: static;
+  inset: auto;
+  align-self: center;
+  width: min(calc(100% + clamp(72px, 12vw, 168px)), 760px) !important;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  max-height: min(500px, 62vh);
+  aspect-ratio: auto;
+  object-fit: contain;
+  transform: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.book-shell .book-spread .day-photo-extras {
+  width: calc(100% + clamp(72px, 12vw, 168px));
+  align-self: center;
+  justify-content: center;
+  margin: 6px 0 2px;
+}
+.book-shell .book-spread .day-card--photo-headline .day-photo-extras--headline { width: calc(100% + clamp(72px, 12vw, 168px)); max-width: none; }
+.book-shell .book-spread .day-photo-extra {
+  flex: 0 1 clamp(76px, 19%, 132px);
+  aspect-ratio: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.book-shell .book-spread .day-photo-extra img {
+  width: 100%;
+  height: auto;
+  max-height: 150px;
+  object-fit: contain;
+  background: transparent;
+}
+.book-shell .book-spread .day-photo-extra-label { padding: 0; background: transparent; border: 0; }
+@media (max-width: 700px) {
+  .book-shell .book-spread .day-grid > .day-card .day-photo:not(.day-photo--headline),
+  .book-shell .book-spread .day-grid > .day-card--photo-headline .day-photo--headline {
+    width: calc(100% + clamp(20px, 8vw, 52px)) !important;
+    max-height: min(430px, 60vh);
+  }
+  .book-shell .book-spread .day-photo-extras { width: calc(100% + clamp(20px, 8vw, 52px)); }
+  .book-shell .book-spread .day-card--photo-headline .day-photo-extras--headline { width: calc(100% + clamp(20px, 8vw, 52px)); }
+  .book-shell .book-spread .day-photo-extra { flex-basis: clamp(56px, 22%, 92px); }
+  .book-shell .book-spread .day-photo-extra img { max-height: 105px; }
+}
+
+/* Phones use a single-column week timeline instead of a compressed spread. */
+.week-date-strip, .book-shell .week-page-actions--phone { display: none; }
+@media (max-width: 700px) {
+  .week-view > .week-adjustment { margin: 0 auto 8px; }
+  .book-shell .page-stack { display: none; }
+  .book-shell .book-spread {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    grid-auto-rows: auto;
+    background: #f6efde;
+    box-shadow: 0 3px 14px #172d2926;
+  }
+  .book-shell .book-spread > .page-left,
+  .book-shell .book-spread > .page-right {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 16px 22px;
+    border: 0;
+    border-radius: 0;
+    background: #f6efde;
+    box-shadow: none;
+  }
+  .book-shell .book-spread > .page-left { padding-bottom: 0; }
+  .book-shell .book-spread > .page-right { padding-top: 0; }
+  .book-shell .book-spread > .gutter { display: none; }
+  .book-shell .book-spread > .page-left > .week-heading {
+    min-height: 0;
+    margin: 0;
+    padding: 2px 0 10px;
+    border: 0;
+  }
+  .book-shell .week-heading h1 { font-size: clamp(23px, 7vw, 31px); }
+  .week-date-strip {
+    display: flex;
+    gap: 6px;
+    width: calc(100% + 8px);
+    margin: 0 -4px 8px;
+    padding: 4px 4px 9px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    border-bottom: 1px solid #d6c59e;
+  }
+  .week-date-strip::-webkit-scrollbar { display: none; }
+  .week-date-strip button {
+    display: grid;
+    flex: 1 0 38px;
+    place-items: center;
+    gap: 2px;
+    min-width: 38px;
+    min-height: 47px;
+    padding: 5px 3px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: #51584a;
+  }
+  .week-date-strip button span { font: 600 9px/1.2 system-ui,sans-serif; letter-spacing: .04em; }
+  .week-date-strip button strong { font: 600 17px/1 Georgia,serif; }
+  .week-date-strip button[aria-current="date"] { background: #e2e8d8; border-color: #abb99f; color: #294a39; }
+  .book-shell .week-page-actions--phone { display: flex; min-height: 0; justify-content: flex-start; padding: 0 0 9px; }
+  .week-page-actions--phone .week-sync { margin: 0; }
+  .week-page-actions--phone .week-sync-button { min-height: 34px; padding: 5px 10px; font-size: 11px; }
+  .book-shell .week-page-actions--desktop { display: none; }
+  .book-shell .book-spread .left-days,
+  .book-shell .book-spread .right-days {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .book-shell .book-spread .day-grid > .day-card[class],
+  .book-shell .book-spread .day-card-wrap > .day-card {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+    margin: 0;
+    padding: 15px 0 18px;
+    gap: 9px;
+    border: 0;
+    border-bottom: 1px solid #d9cba9;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    clip-path: none;
+    transform: none;
+    overflow: visible;
+  }
+  .book-shell .book-spread .day-grid > .day-card[class]:before,
+  .book-shell .book-spread .day-grid > .day-card[class]:after { display: none; }
+  .book-shell .book-spread .day-grid > .day-card-wrap {
+    display: flex;
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    gap: 0;
+    justify-self: stretch;
+  }
+  .book-shell .book-spread .day-card-heading { align-items: center; gap: 8px; }
+  .book-shell .book-spread .day-copy { order: 1; }
+  .book-shell .book-spread .day-copy h3,
+  .book-shell .book-spread .day-photo-headline-copy h3 { font-size: 19px; }
+  .book-shell .book-spread .day-copy p { font-size: 13px; line-height: 1.55; }
+  .book-shell .book-spread .day-card .day-photo,
+  .book-shell .book-spread .day-card--photo-headline .day-photo--headline {
+    position: static;
+    inset: auto;
+    order: 2;
+    align-self: center;
+    width: calc(100% + clamp(20px, 8vw, 52px)) !important;
+    max-width: none;
+    max-height: min(430px, 62vh);
+    height: auto;
+    min-height: 0;
+    aspect-ratio: auto;
+    object-fit: contain;
+    margin: 7px 0 3px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    transform: none !important;
+  }
+  .book-shell .book-spread .day-card .day-photo-video-badge--hero { order: 3; align-self: center; }
+  .book-shell .book-spread .day-photo-extras {
+    order: 3;
+    width: calc(100% + clamp(20px, 8vw, 52px));
+    align-self: center;
+    justify-content: flex-start;
+    gap: 9px;
+    margin: 7px 0 2px;
+  }
+  .book-shell .book-spread .day-photo-extras .day-photo-extra {
+    flex: 0 1 clamp(78px, 28%, 130px);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    transform: none !important;
+  }
+  .book-shell .book-spread .day-photo-extras .day-photo-extra img {
+    width: 100%;
+    max-height: 140px;
+    background: transparent;
+    object-fit: contain;
+  }
+  .book-shell .book-spread .day-photo-extra-label { flex: 0 0 auto; padding: 0; background: transparent; }
+  .book-shell .book-spread .day-card--photo-headline-copy { order: 1; width: 100%; max-width: 100%; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+  .book-shell .book-spread .day-empty { padding: 12px 0 !important; }
+  .book-shell .book-spread .day-empty .day-copy h3 { margin: 0; font-size: 18px; }
+  .book-shell .book-spread .day-empty .day-copy p { display: none; }
+  .book-shell .book-spread .day-add-memory { align-self: flex-end; margin: 2px 0 7px; }
+  .book-shell .week-page-status { padding: 10px 0 0; }
+  .week-view > .weekly-highlight { margin-top: 10px; }
+}
+
+/* A cloth cover, layered paper edges and a soft fold make the spread read as a book. */
+.week-view > .book-shell {
+  padding: 10px 11px 16px;
+  border: 1px solid #39543b;
+  border-radius: 9px 9px 12px 12px;
+  background: linear-gradient(110deg, #193923, #294b2e 48%, #193923 52%, #102b19);
+  box-shadow: inset 0 0 0 2px #b6975740, 0 16px 30px #0c1d1680;
+}
+.book-shell .page-stack { top: 13px; bottom: 8px; width: calc(50% - 3px); border: 0; border-radius: 4px 4px 8px 8px; background: #ddd0b4; }
+.book-shell .stack-left { left: 7px; }
+.book-shell .stack-right { right: 7px; }
+.book-shell .page-stack:before, .book-shell .page-stack:after { border-color: #aa9a7b66; background: #e5d9c0; }
+.book-shell .book-spread {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) clamp(20px, 2.5vw, 36px) minmax(0, 1fr);
+  border-radius: 4px 4px 7px 7px;
+  box-shadow: 0 3px 0 #d8c9ad, 0 5px 0 #f0e4ca, 0 7px 0 #cdbd9f, 0 10px 12px #0d1d1638;
+}
+.book-shell .book-spread > .page-left,
+.book-shell .book-spread > .page-right {
+  background-color: #f8f1df;
+  background-image: linear-gradient(180deg, #fffaf052, transparent 18%, #e1d2b329 100%);
+}
+.book-shell .book-spread > .page-left { border-radius: 4px 0 0 7px; box-shadow: inset -20px 0 25px -24px #6c5c43a0; }
+.book-shell .book-spread > .page-right { border-radius: 0 4px 7px 0; box-shadow: inset 20px 0 25px -24px #6c5c43a0; }
+.book-shell .book-spread > .gutter {
+  display: block;
+  background: linear-gradient(90deg, #f4ead7 0%, #d7c8ac 30%, #ac9a7e 49%, #c5b498 57%, #f4ead7 100%);
+  box-shadow: inset 0 0 8px #6c593b38;
+}
+@media (max-width: 700px) {
+  .week-view > .book-shell { padding: 6px 6px 10px; border-radius: 6px 6px 9px 9px; }
+  .book-shell .book-spread { grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr); box-shadow: 0 2px 0 #d8c9ad, 0 4px 0 #f0e4ca, 0 6px 0 #cdbd9f, 0 8px 9px #0d1d1638; }
+  .book-shell .page-stack { top: 8px; bottom: 5px; }
+}
+@media (forced-colors: active) {
+  .week-view > .book-shell, .book-shell .book-spread > .page-left, .book-shell .book-spread > .page-right { background: Canvas; color: CanvasText; border: 1px solid CanvasText; box-shadow: none; }
+  .book-shell .book-spread > .gutter { background: Canvas; border-inline: 1px solid CanvasText; box-shadow: none; }
+}
+
+/* Spare prints sit at the lower corner after the writing, with room in the flow. */
+.book-shell .book-spread .day-card .day-photo-extras,
+.book-shell .book-spread .day-card--photo-headline .day-photo-extras--headline {
+  position: static;
+  order: 4;
+  grid-column: 1 / -1;
+  align-self: flex-end;
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 2px;
+  padding: 4px 4px 6px;
+}
+.book-shell .book-spread .day-photo-extras .day-photo-extra {
+  position: relative;
+  flex: 0 1 clamp(48px, 26%, 90px);
+  max-width: 100%;
+  padding: 4px 4px 8px;
+  border: 1px solid #d7cbb1;
+  background: #fffaf0;
+  box-shadow: 1px 3px 6px #34291f40;
+  transform: rotate(3deg) !important;
+}
+.book-shell .book-spread .day-photo-extras .day-photo-extra:nth-child(even) { transform: rotate(-3deg) !important; }
+.book-shell .book-spread .day-photo-extras .day-photo-extra img { display: block; max-width: 100%; max-height: 100px; object-fit: contain; }
+.book-shell .book-spread .day-photo-extra-label { flex: 0 0 100%; text-align: right; }
+@media (max-width: 700px) {
+  .book-shell .book-spread .day-photo-extras .day-photo-extra { flex-basis: clamp(42px, 38%, 70px); }
+  .book-shell .book-spread .day-photo-extras .day-photo-extra img { max-height: 70px; }
+}
+@media (forced-colors: active) {
+  .book-shell .book-spread .day-photo-extras .day-photo-extra { background: Canvas; border: 1px solid CanvasText; box-shadow: none; }
+}
+
+/* Lead photos use the same corner-print treatment as the spare photos. */
+.book-shell .book-spread .day-grid .day-card[class*="day-photo-"] { display: flex; flex-direction: column; }
+.book-shell .book-spread .day-grid .day-card .day-photo,
+.book-shell .book-spread .day-grid .day-card--photo-headline .day-photo--headline {
+  position: static;
+  inset: auto;
+  order: 2;
+  align-self: flex-end;
+  width: min(68%, 160px) !important;
+  max-width: 100%;
+  height: auto;
+  max-height: 190px;
+  aspect-ratio: auto;
+  object-fit: contain;
+  margin: 8px 6px 4px 0;
+  padding: 5px 5px 10px;
+  border: 1px solid #d7cbb1;
+  background: #fffaf0;
+  box-shadow: 1px 3px 6px #34291f40;
+  transform: rotate(3deg) !important;
+}
+.book-shell .book-spread .day-grid .day-card .day-photo-video-badge--hero { position: static; order: 3; align-self: flex-end; }
+.book-shell .book-spread .day-grid .day-card[class*="day-photo-"] .day-copy,
+.book-shell .book-spread .day-grid .day-card--photo-headline-copy { order: 5; margin-top: 0; }
+.book-shell .book-spread .day-grid .day-card--photo-headline-copy { position: static; width: auto; max-width: 100%; }
+.book-shell .book-spread .day-card--photo-headline-copy p { display: block; margin: 0; color: #514e45; font: 13px/1.5 system-ui, sans-serif; }
+@media (max-width: 700px) {
+  .book-shell .book-spread .day-grid .day-card .day-photo,
+  .book-shell .book-spread .day-grid .day-card--photo-headline .day-photo--headline { width: min(70%, 105px) !important; max-height: 125px; margin-right: 5px; }
+}
+@media (forced-colors: active) {
+  .book-shell .book-spread .day-grid .day-card .day-photo { border: 1px solid CanvasText; background: Canvas; box-shadow: none; }
+}
+
+/* A small rule marks where the remaining days of the current week begin. */
+.book-shell .book-spread .future-divider { width: 100%; min-width: 0; height: 0; border-top: 1px solid #a69471; margin: 2px 0; }
+@media (max-width: 700px) { .book-shell .book-spread .future-divider { margin: 7px 0; } }
+@media (forced-colors: active) { .book-shell .book-spread .future-divider { border-color: CanvasText; } }
+
+/* Pair each lead photo with its day summary; alternate the photo edge deliberately. */
+.book-shell .book-spread .day-grid > .day-card--photo-postcard[class] {
+  display: grid !important;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  grid-template-rows: auto auto auto;
+  align-items: center;
+  column-gap: clamp(10px, 2vw, 20px);
+  row-gap: 8px;
+}
+.book-shell .book-spread .day-card--photo-postcard .day-card-heading { grid-column: 1 / -1; grid-row: 1; }
+.book-shell .book-spread .day-grid > .day-card--photo-postcard .day-photo {
+  grid-row: 2;
+  align-self: center;
+  width: 100% !important;
+  max-width: 100%;
+  max-height: 250px;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  margin: 0;
+  padding: 5px 5px 10px;
+  border: 1px solid #d7cbb1;
+  border-radius: 1px;
+  background: #fffaf0;
+  box-shadow: 1px 3px 6px #34291f40;
+  transform: rotate(-1deg) !important;
+}
+.book-shell .book-spread .day-card--photo-postcard.day-photo-side-left .day-photo { grid-column: 1; }
+.book-shell .book-spread .day-card--photo-postcard.day-photo-side-right .day-photo { grid-column: 2; transform: rotate(1deg) !important; }
+.book-shell .book-spread .day-card--photo-postcard .day-copy,
+.book-shell .book-spread .day-card--photo-postcard .day-photo-headline-copy {
+  grid-row: 2;
+  align-self: center;
+  min-width: 0;
+  margin: 0;
+}
+.book-shell .book-spread .day-card--photo-postcard.day-photo-side-left .day-copy,
+.book-shell .book-spread .day-card--photo-postcard.day-photo-side-left .day-photo-headline-copy { grid-column: 2; }
+.book-shell .book-spread .day-card--photo-postcard.day-photo-side-right .day-copy,
+.book-shell .book-spread .day-card--photo-postcard.day-photo-side-right .day-photo-headline-copy { grid-column: 1; }
+.book-shell .book-spread .day-card--photo-postcard .day-photo-video-badge--hero {
+  position: static;
+  grid-row: 2;
+  align-self: end;
+  justify-self: end;
+  margin: 0 5px 5px;
+}
+.book-shell .book-spread .day-card--photo-postcard .day-photo-extras { grid-column: 1 / -1; grid-row: 3; width: 100%; margin: 2px 0 0; }
+@media (max-width: 700px) {
+  .book-shell .book-spread .day-grid > .day-card--photo-postcard[class] { grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); column-gap: 10px; row-gap: 7px; }
+  .book-shell .book-spread .day-grid > .day-card--photo-postcard .day-photo { max-height: 190px; padding: 4px 4px 8px; }
+  .book-shell .book-spread .day-card--photo-postcard .day-copy h3,
+  .book-shell .book-spread .day-card--photo-postcard .day-photo-headline-copy h3 { font-size: 17px; }
+  .book-shell .book-spread .day-card--photo-postcard .day-copy p,
+  .book-shell .book-spread .day-card--photo-postcard .day-photo-headline-copy p { font-size: 12px; line-height: 1.45; }
+}
+@media (forced-colors: active) {
+  .book-shell .book-spread .day-grid > .day-card--photo-postcard .day-photo { border: 1px solid CanvasText; background: Canvas; box-shadow: none; }
+}

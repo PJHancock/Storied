@@ -1,0 +1,34 @@
+.video-capture-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  width: min(100%, 520px);
+  margin: 12px auto 0;
+}
+
+.video-capture-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 9px 16px;
+}
+
+.video-capture-actions .primary {
+  font-weight: 700;
+}
+
+@media (max-width: 500px) {
+  .video-capture-actions button {
+    flex: 1 1 140px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-capture-actions button {
+    transition: none;
+  }
+}

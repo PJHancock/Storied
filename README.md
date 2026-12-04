@@ -1,6 +1,8 @@
 # Storied
 
-A fresh React scrapbook interface in a native Swift WKWebView app. The visual style follows the supplied Figma reference with an open-book week, paper scraps and warm handwritten details. The app saves text memories and local photo, audio and video attachments; audio/video recording and file uploads are available on supported native WebViews. Opt-in Photos and system Calendar access show day-matched photos and events. OpenAI summaries are optional and use a user-supplied API key; the key is stored in Keychain. AI-enabled journal evidence is sent only after OpenAI summaries are explicitly enabled. Weather, direct Google Calendar OAuth, backup and cross-device sync remain incomplete. Use synthetic notes during evaluation.
+A fresh React scrapbook interface in a native Swift WKWebView app. The visual style follows the supplied Figma reference with an open-book week, paper scraps and warm handwritten details. The app saves text memories and local photo, audio and video attachments; audio/video recording and file uploads are available on supported native WebViews. Opt-in Photos and system Calendar access show day-matched photos and events. OpenAI summaries are optional and use a user-supplied API key; the key is stored in Keychain. AI-enabled journal evidence is sent only after OpenAI summaries are explicitly enabled. Weather uses a selected city; backup and restore are local Mac features. Direct Google Calendar OAuth and cross-device sync remain incomplete. Use synthetic notes during evaluation.
+
+**Architecture:** React and TypeScript present the journal in `apps/web`; the SwiftUI/WKWebView host and Apple resource adapters live in `apps/apple`; `packages/JournalServices` owns native storage and processing; `packages/contracts/bridge.ts` defines the frontend bridge contract. See [the current module map and modularization notes](docs/decisions/0013-architecture-modularity.md).
 
 ## Build and run on Mac
 
@@ -11,7 +13,7 @@ npm install --offline --ignore-scripts --cache /private/tmp/storied-npm
 npm run package
 ```
 
-Open `.build/Storied.app`. It bundles the React assets and runs without Vite or internet. For compatibility with existing local data, the native vault remains under `~/Library/Application Support/MemoryCatcher3`.
+Open `.build/Storied.app`. It bundles the React assets and runs without Vite or internet. Its native vault is stored under `~/Library/Application Support/Storied`.
 
 In Workshop, turn on Photos or Calendar to request OS permission. Photos are read from the system library (including iCloud Photos when available) and reduced to local thumbnails. Calendar reads events available to Apple Calendar, including Google calendars already synced to the device; direct Google account OAuth is still a planned step.
 

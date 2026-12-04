@@ -64,8 +64,10 @@ public enum JournalBackup {
         defer { try? fm.removeItem(at: staging) }
         try store.snapshotDatabase(to: staging.appendingPathComponent("journal.sqlite"))
         try inspectDatabase(staging.appendingPathComponent("journal.sqlite"))
-        let assets: [MediaAsset] = try { let snapshot = try JournalStore(directory: staging); return try snapshot.mediaAssets() }()
-        let names = try mediaNames(assets)
+        let snapshotStore = try JournalStore(directory: staging)
+        let assets = try snapshotStore.mediaAssets()
+        let allAssets = assets + (try snapshotStore.deletedMediaAssets())
+        let names = try mediaNames(allAssets)
         if !names.isEmpty {
             let sourceDirectory = vault.appendingPathComponent("media", isDirectory: true)
             let values = try sourceDirectory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
@@ -79,7 +81,7 @@ public enum JournalBackup {
             try regular(source)
             let dest = directory.appendingPathComponent(name); try fm.copyItem(at: source, to: dest)
             let entry = try record(dest, name: "media/" + name)
-            if name.hasSuffix(".bin"), let asset = assets.first(where: { $0.id + ".bin" == name }) {
+            if name.hasSuffix(".bin"), let asset = allAssets.first(where: { $0.id + ".bin" == name }) {
                 guard entry.bytes == asset.byteCount, asset.contentDigest == nil || asset.contentDigest == entry.sha256 else { throw ServiceError("backup", "An original attachment changed or failed verification. Retry the backup.") }
             }
             files.append(entry)
@@ -123,16 +125,18 @@ public enum JournalBackup {
             guard after.bytes == file.bytes, after.sha256 == file.sha256 else { throw ServiceError("backup", "A restored file failed its checksum.") }
         }
         try inspectDatabase(staging.appendingPathComponent("journal.sqlite"))
-        let assets: [MediaAsset] = try {
+        let (assets, deletedAssets): ([MediaAsset], [MediaAsset]) = try {
             let restored = try JournalStore(directory: staging)
             let assets = try restored.mediaAssets()
+            let deletedAssets = try restored.deletedMediaAssets()
             try restored.setResourceEnabled("photos", enabled: false)
             try restored.setResourceEnabled("calendar", enabled: false)
-            return assets
+            return (assets, deletedAssets)
         }()
-        let expectedNames = Set(try mediaNames(assets).map { "media/" + $0 })
+        let allAssets = assets + deletedAssets
+        let expectedNames = Set(try mediaNames(allAssets).map { "media/" + $0 })
         guard expectedNames == Set(manifest.files.map(\.name).filter { $0.hasPrefix("media/") }) else { throw ServiceError("backup", "The backup is missing media or contains unexpected media.") }
-        for asset in assets {
+        for asset in allAssets {
             guard let file = manifest.files.first(where: { $0.name == "media/" + asset.id + ".bin" }), file.bytes == asset.byteCount,
                   asset.contentDigest == nil || file.sha256 == asset.contentDigest else { throw ServiceError("backup", "A restored attachment does not match its journal record.") }
         }
@@ -147,8 +151,9 @@ public enum JournalBackup {
         guard (try receipt.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) <= 128 else { throw ServiceError("backup", "Choose a restored Storied journal folder.") }
         guard (try? String(contentsOf: receipt, encoding: .utf8)) == "memory-catcher-restored-v1" else { throw ServiceError("backup", "Choose a restored Storied journal folder.") }
         try inspectDatabase(directory.appendingPathComponent("journal.sqlite"))
-        let assets: [MediaAsset] = try { let store = try JournalStore(directory: directory); return try store.mediaAssets() }()
-        let names = try mediaNames(assets)
+        let store = try JournalStore(directory: directory)
+        let assets = try store.mediaAssets()
+        let names = try mediaNames(assets + (try store.deletedMediaAssets()))
         if !names.isEmpty {
             let mediaDirectory = directory.appendingPathComponent("media", isDirectory: true)
             let values = try mediaDirectory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])

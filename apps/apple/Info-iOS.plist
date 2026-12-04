@@ -7,9 +7,9 @@
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Show calendar events on their matching journal day when you enable Calendar.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Use the microphone only when you choose Dictate text, Record audio or Record video.</string>
+	<string>Use the microphone only when you start Dictate text, Record audio or Start video.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Record a video memory only when you tap Record video.</string>
+	<string>Preview the front camera when you choose Record video. A video is saved only after you tap Start video.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Storied</string>
 	<key>CFBundleExecutable</key>

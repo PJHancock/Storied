@@ -1,0 +1,887 @@
+/* Day One inspired settings: quiet section labels and compact, native grouped rows. */
+.journal-page.workshop.settings-screen {
+  --settings-divider: color-mix(in srgb, var(--palette-border) 78%, transparent);
+  display: grid;
+  align-content: start;
+  gap: 30px;
+  width: min(100%, 820px);
+  margin: 0 auto;
+  padding: clamp(22px, 4vw, 38px);
+  color: var(--palette-text);
+  background: var(--palette-paper);
+  border: 1px solid var(--palette-border);
+  border-radius: 24px;
+  box-shadow: 0 14px 38px #1c342414;
+}
+
+.journal-page.workshop.settings-screen > .settings-page-header {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 1px;
+}
+
+.journal-page.workshop.settings-screen > .settings-page-header h1 {
+  margin: 0;
+  color: var(--palette-text);
+  font: 700 clamp(30px, 7vw, 36px)/1.1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -.035em;
+}
+
+.journal-page.workshop.settings-screen .settings-page-intro {
+  margin: 0;
+  max-width: 48ch;
+  color: var(--palette-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.journal-page.workshop.settings-screen .settings-group {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.journal-page.workshop.settings-screen .settings-group-title {
+  margin: 0 3px 1px;
+  color: var(--palette-muted);
+  font: 650 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: .005em;
+  text-transform: none;
+}
+
+.journal-page.workshop.settings-screen .settings-card {
+  min-width: 0;
+  margin: 0;
+  padding: 16px 18px;
+  gap: 12px;
+  color: var(--palette-text);
+  background: var(--palette-surface);
+  border: 1px solid var(--palette-border);
+  border-radius: 17px;
+  box-shadow: 0 2px 8px #25392a08;
+}
+
+.journal-page.workshop.settings-screen .settings-feature-list {
+  gap: 0;
+  padding: 0 17px;
+  overflow: hidden;
+}
+
+.journal-page.workshop.settings-screen .settings-feature-list > .settings-feature-row {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  min-height: 68px;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--settings-divider);
+  border-radius: 0;
+  background: transparent;
+}
+
+.journal-page.workshop.settings-screen .settings-feature-list > .settings-feature-row:last-child {
+  border-bottom: 0;
+}
+
+.journal-page.workshop.settings-screen .connected-app-settings > .settings-feature-row:nth-last-child(2) {
+  border-bottom: 0;
+}
+
+.journal-page.workshop.settings-screen .settings-weather-section {
+  display: grid;
+  gap: 10px;
+  padding: 14px 17px 16px;
+  border-top: 1px solid var(--settings-divider);
+}
+
+.journal-page.workshop.settings-screen .settings-feature-row > .settings-info-button {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.journal-page.workshop.settings-screen .settings-feature-row > .settings-switch {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.journal-page.workshop.settings-screen .settings-feature-row > .settings-info-content {
+  grid-column: 1 / -1;
+}
+
+.journal-page.workshop.settings-screen .settings-feature-copy h3 {
+  color: var(--palette-text);
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.35;
+}
+
+.journal-page.workshop.settings-screen .settings-feature-copy small {
+  margin-top: 3px;
+  color: var(--palette-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.journal-page.workshop.settings-screen .settings-switch {
+  position: relative;
+  display: block;
+  justify-self: end;
+  width: 56px;
+  min-width: 56px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.journal-page.workshop.settings-screen .settings-switch input {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  appearance: none;
+  cursor: pointer;
+}
+
+.journal-page.workshop.settings-screen .settings-switch-track {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 56px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--palette-muted) 28%, var(--palette-border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--palette-muted) 28%, var(--palette-border));
+  box-shadow: inset 0 1px 2px #17261f18;
+  transition: background-color .18s ease, border-color .18s ease;
+}
+
+.journal-page.workshop.settings-screen .settings-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px #17261f45, inset 0 1px #ffffffc7;
+  transition: transform .18s cubic-bezier(.2,.8,.2,1);
+}
+
+.journal-page.workshop.settings-screen .settings-switch input:checked + .settings-switch-track {
+  border-color: var(--palette-primary);
+  background: var(--palette-primary);
+}
+
+.journal-page.workshop.settings-screen .settings-switch input:checked + .settings-switch-track .settings-switch-thumb {
+  transform: translateX(24px);
+}
+
+.journal-page.workshop.settings-screen .settings-switch input:focus-visible + .settings-switch-track {
+  outline: 3px solid var(--palette-accent);
+  outline-offset: 3px;
+}
+
+.journal-page.workshop.settings-screen .settings-switch input:disabled {
+  cursor: default;
+}
+.journal-page.workshop.settings-screen .settings-switch input:disabled + .settings-switch-track {
+  opacity: .55;
+}
+
+.journal-page.workshop.settings-screen .settings-info-button {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  color: var(--palette-muted);
+  background: var(--palette-wash);
+  border-color: var(--palette-border);
+}
+
+.journal-page.workshop.settings-screen .settings-info-content {
+  color: var(--palette-muted);
+  background: var(--palette-wash);
+  border-color: var(--palette-border);
+  border-radius: 12px;
+}
+
+/* Restore the earlier settings rows: copy stays together, controls sit at the right. */
+.journal-page.workshop.settings-screen .settings-list-card > .settings-option-row {
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  gap: 14px;
+  min-height: 72px;
+  margin: 0;
+  padding: 14px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--settings-divider);
+  border-radius: 0;
+  background: transparent;
+}
+
+.journal-page.workshop.settings-screen .settings-list-card > .settings-option-row:last-child,
+.journal-page.workshop.settings-screen .settings-list-card > .settings-option-row:has(+ .settings-option-detail) {
+  border-bottom: 0;
+}
+
+.journal-page.workshop.settings-screen .settings-list-card > .settings-option-row--disclosure {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+}
+
+.journal-page.workshop.settings-screen .settings-option-icon {
+  justify-self: start;
+}
+
+.journal-page.workshop.settings-screen .settings-option-copy {
+  min-width: 0;
+}
+
+.journal-page.workshop.settings-screen .settings-feature-heading {
+  gap: 9px;
+  min-height: 40px;
+  margin: 0;
+}
+
+.journal-page.workshop.settings-screen .settings-feature-heading h2,
+.journal-page.workshop.settings-screen .palette-section-heading h2 {
+  margin: 0;
+  color: var(--palette-text);
+  font: 550 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0;
+}
+
+.journal-page.workshop.settings-screen .settings-feature-heading .connection-badge {
+  margin-left: auto;
+  padding: 4px 9px;
+  color: var(--palette-primary);
+  background: var(--palette-wash);
+  border: 1px solid var(--palette-border);
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.journal-page.workshop.settings-screen .settings-feature-actions {
+  gap: 8px;
+}
+
+.journal-page.workshop.settings-screen .settings-feature-actions button,
+.journal-page.workshop.settings-screen .palette-disclosure {
+  min-height: 40px;
+  padding: 8px 12px;
+  color: var(--palette-primary);
+  background: var(--palette-wash);
+  border: 1px solid var(--palette-border);
+  border-radius: 11px;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.journal-page.workshop.settings-screen .settings-feature-actions button.primary {
+  color: var(--palette-surface);
+  background: var(--palette-primary);
+  border-color: var(--palette-primary);
+}
+
+.journal-page.workshop.settings-screen .settings-feature-actions button:hover:enabled,
+.journal-page.workshop.settings-screen .palette-disclosure:hover:enabled {
+  filter: brightness(.97);
+}
+
+.journal-page.workshop.settings-screen .settings-weather-section {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.journal-page.workshop.settings-screen .settings-weather-section > .settings-feature-heading,
+.journal-page.workshop.settings-screen .settings-weather-section > .weather-location-picker {
+  grid-column: 1;
+}
+
+.journal-page.workshop.settings-screen .weather-location-picker {
+  margin: 0;
+  padding-top: 11px;
+  border-top: 1px solid var(--settings-divider);
+}
+
+.journal-page.workshop.settings-screen .weather-location-current {
+  align-items: center;
+}
+
+.journal-page.workshop.settings-screen .weather-location-current > div:first-child > span {
+  color: var(--palette-muted);
+  font-size: 12px;
+}
+
+.journal-page.workshop.settings-screen .weather-location-current strong {
+  color: var(--palette-text);
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.journal-page.workshop.settings-screen .weather-location-actions button,
+.journal-page.workshop.settings-screen .journal-context-settings > .settings-feature-actions button {
+  min-height: 40px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  font-size: 12px;
+}
+
+.journal-page.workshop.settings-screen .openai-settings {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.journal-page.workshop.settings-screen .openai-settings > .settings-feature-heading,
+.journal-page.workshop.settings-screen .openai-settings > .settings-feature-actions,
+.journal-page.workshop.settings-screen .openai-settings > .openai-key-form,
+.journal-page.workshop.settings-screen .openai-settings > .openai-feature-list,
+.journal-page.workshop.settings-screen .openai-settings > .journal-context-settings,
+.journal-page.workshop.settings-screen .openai-settings > .small-note {
+  grid-column: 1;
+}
+
+.journal-page.workshop.settings-screen .openai-settings > .settings-feature-actions {
+  justify-content: flex-start;
+}
+
+.journal-page.workshop.settings-screen .openai-feature-list {
+  margin: 0;
+  padding: 5px 0 0;
+  border-top: 1px solid var(--settings-divider);
+}
+
+.journal-page.workshop.settings-screen .openai-settings > .journal-context-settings {
+  padding-top: 14px;
+  border-top: 1px solid var(--settings-divider);
+}
+
+.journal-page.workshop.settings-screen .openai-feature-list .settings-feature-row {
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--settings-divider);
+  border-radius: 0;
+  background: transparent;
+}
+
+.journal-page.workshop.settings-screen .openai-feature-list .settings-feature-row:last-child {
+  border-bottom: 0;
+}
+
+.journal-page.workshop.settings-screen .journal-context-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+}
+
+.journal-page.workshop.settings-screen .journal-device-settings {
+  gap: 0;
+}
+
+.journal-page.workshop.settings-screen .journal-device-settings > .settings-feature-block {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 13px 0;
+}
+
+.journal-page.workshop.settings-screen .journal-device-settings > .settings-feature-block + .settings-feature-block {
+  border-top: 1px solid var(--settings-divider);
+}
+
+.journal-page.workshop.settings-screen .journal-context-settings > .settings-feature-heading,
+.journal-page.workshop.settings-screen .journal-context-settings > .settings-feature-actions {
+  grid-column: 1;
+}
+
+.journal-page.workshop.settings-screen .journal-context-settings > .settings-feature-actions {
+  justify-content: flex-start;
+}
+
+.journal-page.workshop.settings-screen .journal-context-settings label {
+  display: grid;
+  gap: 7px;
+  color: var(--palette-muted);
+  font-size: 13px;
+}
+
+.journal-page.workshop.settings-screen .journal-context-settings textarea,
+.journal-page.workshop.settings-screen .openai-key-form input {
+  color: var(--palette-text);
+  background: var(--palette-paper);
+  border-color: var(--palette-border);
+  border-radius: 11px;
+}
+
+.journal-page.workshop.settings-screen .palette-section-heading {
+  justify-content: space-between;
+}
+
+.journal-page.workshop.settings-screen .palette-options {
+  display: grid;
+  gap: 8px;
+  padding-top: 3px;
+}
+
+.journal-page.workshop.settings-screen .palette-choice {
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.journal-page.workshop.settings-screen .recently-deleted {
+  gap: 9px;
+}
+
+.journal-page.workshop.settings-screen .recently-deleted-note,
+.journal-page.workshop.settings-screen .small-note {
+  margin: 0;
+  color: var(--palette-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.journal-page.workshop.settings-screen .recently-deleted > .settings-feature-heading {
+  justify-content: flex-start;
+}
+
+.journal-page.workshop.settings-screen .settings-card p {
+  color: var(--palette-muted);
+}
+
+.journal-page.workshop.settings-screen .settings-error {
+  color: var(--palette-accent);
+}
+
+.app[data-palette="dark"] .journal-page.workshop.settings-screen {
+  box-shadow: 0 14px 38px #0005;
+}
+
+@media (max-width: 700px) {
+  .journal-page.workshop.settings-screen {
+    gap: 26px;
+    width: 100%;
+    padding: 22px 16px 30px;
+    border-radius: 20px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-group {
+    gap: 12px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-group-title {
+    margin-left: 3px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-card {
+    padding: 15px 16px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-feature-list {
+    padding: 0 15px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-weather-section {
+    padding-right: 15px;
+    padding-left: 15px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-feature-list > .settings-feature-row {
+    gap: 8px;
+    min-height: 64px;
+    padding: 11px 0;
+  }
+
+  .journal-page.workshop.settings-screen .settings-feature-copy h3 {
+    font-size: 14px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-feature-copy small {
+    font-size: 11px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-feature-heading .connection-badge {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .journal-page.workshop.settings-screen .settings-feature-list > .settings-feature-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-feature-copy h3 {
+    font-size: 13px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-switch {
+    width: 54px;
+    min-width: 54px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-switch-track {
+    width: 54px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-switch input:checked + .settings-switch-track .settings-switch-thumb {
+    transform: translateX(22px);
+  }
+
+  .journal-page.workshop.settings-screen .settings-info-button {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+  }
+}
+
+@media (forced-colors: active) {
+  .journal-page.workshop.settings-screen,
+  .journal-page.workshop.settings-screen .settings-card {
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+
+  .journal-page.workshop.settings-screen .settings-group-title,
+  .journal-page.workshop.settings-screen .settings-feature-copy h3,
+  .journal-page.workshop.settings-screen .settings-page-header h1 {
+    color: CanvasText;
+  }
+
+  .journal-page.workshop.settings-screen .settings-switch-track {
+    background: ButtonFace;
+    border-color: ButtonText;
+  }
+
+  .journal-page.workshop.settings-screen .settings-switch input:checked + .settings-switch-track {
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  .journal-page.workshop.settings-screen .settings-switch-thumb {
+    background: ButtonText;
+    forced-color-adjust: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journal-page.workshop.settings-screen .settings-switch-track,
+  .journal-page.workshop.settings-screen .settings-switch-thumb {
+    transition: none;
+  }
+}
+
+/* Settings reference treatment: warm paper, grouped rows, and clear disclosure affordances. */
+.journal-page.workshop.settings-screen {
+  position: relative;
+  gap: 29px;
+  overflow: hidden;
+  color: #18251c;
+  background: #fbf5e9;
+  border: 1px solid #e7dbc6;
+  border-radius: 26px;
+  box-shadow: 0 15px 40px #30291612;
+}
+
+.journal-page.workshop.settings-screen > .settings-page-header {
+  position: relative;
+  isolation: isolate;
+  min-height: 157px;
+  align-content: start;
+  gap: 24px;
+  padding: 2px 4px 5px;
+}
+
+.journal-page.workshop.settings-screen > .settings-page-header::before {
+  position: absolute;
+  z-index: -1;
+  right: -38px;
+  bottom: -2px;
+  width: min(56%, 380px);
+  height: 125px;
+  content: "";
+  opacity: .78;
+  background:
+    radial-gradient(ellipse at 78% 23%, #e9bd6b 0 16%, transparent 16.5%),
+    radial-gradient(ellipse at 73% 110%, #dfe2c9 0 46%, transparent 46.5%),
+    radial-gradient(ellipse at 39% 120%, #c9d0b9 0 47%, transparent 47.5%);
+  pointer-events: none;
+}
+
+.journal-page.workshop.settings-screen .settings-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  color: #123d2a;
+  font: 700 20px/1.2 Georgia, "Times New Roman", serif;
+}
+
+.journal-page.workshop.settings-screen .settings-brand svg {
+  color: #b98c3e;
+  stroke: #173c2a;
+}
+
+.journal-page.workshop.settings-screen .settings-header-copy {
+  display: grid;
+  gap: 5px;
+}
+
+.journal-page.workshop.settings-screen > .settings-page-header .settings-header-copy h1 {
+  color: #113e2b;
+  font: 700 clamp(38px, 8vw, 52px)/1 Georgia, "Times New Roman", serif;
+  letter-spacing: -.045em;
+}
+
+.journal-page.workshop.settings-screen .settings-page-intro {
+  color: #66543a;
+  font: italic 17px/1.35 Georgia, "Times New Roman", serif;
+}
+
+.journal-page.workshop.settings-screen .settings-group {
+  gap: 10px;
+}
+
+.journal-page.workshop.settings-screen .settings-group-title {
+  margin: 0 4px;
+  color: #164432;
+  font: 750 12px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: .19em;
+}
+
+.journal-page.workshop.settings-screen .settings-card.settings-list-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  overflow: hidden;
+  padding: 0 17px;
+  background: #fffaf1;
+  border: 1px solid #e6dac5;
+  border-radius: 19px;
+  box-shadow: 0 3px 12px #41341d08;
+}
+
+.journal-page.workshop.settings-screen .settings-list-card > .settings-option-row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 56px 36px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 66px;
+  margin: 0;
+  padding: 9px 0;
+  color: #181a17;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #e8ddcd;
+  border-radius: 0;
+  box-shadow: none;
+  text-align: left;
+}
+
+.journal-page.workshop.settings-screen .settings-list-card > .settings-option-row:last-of-type {
+  border-bottom: 0;
+}
+
+.journal-page.workshop.settings-screen .settings-list-card > .settings-option-row--disclosure {
+  grid-template-columns: 38px minmax(0, 1fr) 30px;
+  width: 100%;
+  cursor: pointer;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.journal-page.workshop.settings-screen .settings-option-row--disclosure:hover:enabled {
+  background: #f6efdf;
+}
+
+.journal-page.workshop.settings-screen .settings-option-row--disclosure:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid #b98c3e;
+  outline-offset: -3px;
+}
+
+.journal-page.workshop.settings-screen .settings-option-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 36px;
+  color: #173f2c;
+}
+
+.journal-page.workshop.settings-screen .settings-option-icon svg {
+  width: 26px;
+  height: 26px;
+  stroke: currentColor;
+}
+
+.journal-page.workshop.settings-screen .settings-option-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.journal-page.workshop.settings-screen .settings-option-copy strong {
+  overflow-wrap: anywhere;
+  color: #171a17;
+  font: 500 16px/1.28 Georgia, "Times New Roman", serif;
+}
+
+.journal-page.workshop.settings-screen .settings-option-copy small {
+  overflow-wrap: anywhere;
+  color: #756b5c;
+  font: 400 11px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.journal-page.workshop.settings-screen .settings-option-chevron {
+  display: grid;
+  place-items: center;
+  color: #78664a;
+}
+
+.journal-page.workshop.settings-screen .settings-option-chevron svg {
+  transition: transform .18s ease;
+}
+
+.journal-page.workshop.settings-screen .settings-option-row--disclosure[aria-expanded="true"] .settings-option-chevron svg {
+  transform: rotate(90deg);
+}
+
+.journal-page.workshop.settings-screen .settings-list-card > .settings-option-row > .settings-switch {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.journal-page.workshop.settings-screen .settings-list-card > .settings-option-row > .settings-info-button {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+.journal-page.workshop.settings-screen .settings-list-card > .settings-option-row > .settings-info-content {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  margin: 1px 0 6px;
+}
+
+.journal-page.workshop.settings-screen .settings-list-card > .settings-option-row--disclosure + .settings-option-detail,
+.journal-page.workshop.settings-screen .settings-list-card > .settings-option-row + .settings-option-detail {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 11px 0 15px 48px;
+  color: #665e51;
+  border-bottom: 1px solid #e8ddcd;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.journal-page.workshop.settings-screen .settings-option-detail p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.journal-page.workshop.settings-screen .settings-option-detail > :last-child {
+  margin-bottom: 0;
+}
+
+.journal-page.workshop.settings-screen .settings-option-detail .settings-feature-block,
+.journal-page.workshop.settings-screen .settings-option-detail .journal-context-settings {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+}
+
+.journal-page.workshop.settings-screen .settings-option-detail .settings-feature-heading h2 {
+  color: #173f2c;
+  font: 600 14px/1.35 Georgia, "Times New Roman", serif;
+}
+
+.journal-page.workshop.settings-screen .settings-option-detail .settings-feature-heading .settings-info-button {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+}
+
+.journal-page.workshop.settings-screen .settings-option-detail .weather-location-picker {
+  padding-top: 10px;
+  border-top: 1px solid #e8ddcd;
+}
+
+.journal-page.workshop.settings-screen .palette-options {
+  padding: 0;
+}
+
+.journal-page.workshop.settings-screen .palette-choice {
+  background: #fffdf8;
+}
+
+@media (max-width: 520px) {
+  .journal-page.workshop.settings-screen {
+    gap: 25px;
+    padding: 20px 14px 28px;
+    border-radius: 21px;
+  }
+
+  .journal-page.workshop.settings-screen > .settings-page-header {
+    min-height: 146px;
+    gap: 21px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-list-card {
+    padding: 0 12px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-list-card > .settings-option-row {
+    grid-template-columns: 31px minmax(0, 1fr) 48px 30px;
+    gap: 7px;
+    min-height: 62px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-list-card > .settings-option-row--disclosure {
+    grid-template-columns: 31px minmax(0, 1fr) 26px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-option-copy strong {
+    font-size: 15px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-option-detail {
+    padding-left: 38px !important;
+  }
+}
+
+@media (max-width: 360px) {
+  .journal-page.workshop.settings-screen .settings-list-card > .settings-option-row {
+    grid-template-columns: 27px minmax(0, 1fr) 44px 28px;
+    gap: 5px;
+  }
+
+  .journal-page.workshop.settings-screen .settings-option-copy strong {
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journal-page.workshop.settings-screen .settings-option-chevron svg {
+    transition: none;
+  }
+}

@@ -3,8 +3,8 @@ import {call,isNative} from './bridge';
 import type {SummaryContext,SummaryJob} from '../../../packages/contracts/bridge';
 
 /** Results are usable only for the exact displayed source snapshot. */
-export function useSummaries(days: string[], contexts: SummaryContext[], sourceKey: string, ready: boolean) {
-  const key=JSON.stringify([days,contexts,sourceKey]);
+export function useSummaries(days: string[], contexts: SummaryContext[], sourceKey: string, ready: boolean, retryToken=0) {
+  const key=JSON.stringify([days,contexts,sourceKey,retryToken]);
   const [result,setResult]=useState<{key:string;job:SummaryJob}>();
   useEffect(()=>{
     if(!ready||!isNative())return;

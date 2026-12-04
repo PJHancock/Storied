@@ -20,27 +20,35 @@ Use the existing React app as a visual and interaction reference and the existin
 - Default summaries use concise, active first-person wording. State directly what the user did when the source supports it; avoid passive voice and filler such as “I said I visited” when “I visited” is supported. Preserve attribution when speaking itself matters, and never turn plans or uncertain clues into completed actions.
 - Main navigation: Week, Find, Add, Settings. Put layout/export/review utilities in secondary controls. Preserve unfinished drafts across navigation and process termination.
 
-## Proposed repository structure
+## Current repository structure
 
 ```text
-Final-Project-3/
+Storied/
   README.md
   AGENTS.md
   IMPLEMENTATION-PLAN.md
-  apps/web/                   React, TypeScript, Vite, scrapbook UI
-  apps/apple/                 Shared Swift host and platform entry points
-    Storied.xcodeproj/       iPhone and Mac targets
-  packages/contracts/         Versioned JSON schemas and generated TS/Swift DTOs
-  packages/JournalKit/        Audited native domain/storage/AI/vision/weather
-  packages/JournalServices/   Native coordinator, permissions, jobs, OAuth
-  fixtures/                  Synthetic journals and small licensed media
-  scripts/                   Build, bundle, contract and acceptance commands
-  docs/decisions/             Architecture and import decisions
-  reports/                   Reproducible evaluation evidence
+  apps/
+    web/                       React + TypeScript UI, Vite config, bundled assets
+      src/features/            Calendar, memories, search, templates, week
+    apple/                     SwiftUI/WKWebView host and Apple platform shell
+      Storied.xcodeproj/        Shared iOS/macOS Xcode project and scheme
+      Sources/StoriedHost/      Native host, bridge, platform resource adapters
+      Assets.xcassets/          App icon and native image assets
+      WebAssets/                Generated web bundle copied into the app
+  packages/
+    contracts/                 TypeScript bridge request/response contract
+    JournalServices/            Native SQLite, media, backup, AI and job services
+      Sources/CSQLite/           SQLite system-library module map
+      Tests/                     Swift service tests
+  fixtures/                    Synthetic review data only
+  scripts/                     Web finalization, iOS preparation, packaging, tests
+  docs/                        Decisions and feature/milestone notes
+  reports/                     Historical build and evaluation evidence
+  vendor/npm/                  Pinned npm archives for offline installation
   THIRD-PARTY-NOTICES/
 ```
 
-Decide package manager and compatible dependency versions in phase 0, pin a lockfile, and keep the new Vite configuration minimal. Production builds bundle local JS/CSS/fonts/images with a relative asset base. Production must not depend on a running Vite server or a sibling repository path.
+There is one native service package today; `JournalKit` is not a separate package. `apps/apple/Package.swift` depends on `packages/JournalServices`. The Xcode build invokes `scripts/prepare-ios.sh` to generate `apps/apple/WebAssets` from the web build. `node_modules`, `.build`, and nested Swift/Xcode build directories are generated and ignored. Production bundles local JS/CSS/fonts/images and does not depend on a running Vite server or sibling repository path.
 
 ## Service boundaries
 
@@ -96,7 +104,7 @@ Weather uses the existing Open-Meteo service as a starting point. Cache by place
 1. Apple Foundation Models for supported text generation; native Vision/Speech and compatible embedding providers for their separate tasks. Extract the existing consent, provenance and stale-result checks into services independent of SwiftUI.
 2. Optional Mac-hosted model adapter, such as Ollama, behind capability probes. Text generation, visual understanding, embeddings and transcription are separate capabilities, potentially separate models. Benchmark synthetic cases before choosing a model size.
 3. Optional hosted provider only after an explicit cost/data decision. No API secret in a frontend bundle and no silent cloud fallback. Connecting a Google account authorizes Google resources, not an unrelated AI model.
-   - The user selected an OpenAI API-key provider for optional day/week summaries. The key is user-supplied, stored in native Keychain, and never returned to React. Enabling OpenAI summaries is a separate opt-in; only included evidence text and selected day context are sent. Raw media is not uploaded. OpenAI errors do not silently route to another provider.
+   - The user selected an OpenAI API-key provider for optional day/week summaries and uploaded-media descriptions. The key is user-supplied, stored in native Keychain, and never returned to React. Summary text, uploaded-media vision, and connected-Photos preview vision have separate opt-ins. Connected Photos remain on-device unless the separate preview opt-in is enabled; only bounded thumbnails are sent, never PhotoKit originals. OpenAI errors retain local clues and surface the failure.
 
 On iPhone, localhost is the phone. Access to a Mac-hosted provider requires a running Mac and an authenticated private connection; it cannot silently rely on a Mac server always being available. A local companion service must restrict origins, authorization and exposure. Start provider integration on the Mac and leave phone remote access disabled until its connection design is implemented and evaluated.
 
