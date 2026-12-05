@@ -83,26 +83,36 @@ final class ResourceConnections {
             let usesPhotoLocations = (access["photos"] as? [String: Any])?["locationContextEnabled"] as? Bool == true
             let locationLabel = usesPhotoLocations ? (photo["locationLabel"] as? String ?? "") : ""
             let assetVersion = (photo["assetVersion"] as? NSNumber)?.stringValue ?? ""
+            let existingContext = try store.sourceContext(kind: source.kind, origin: "library", id: source.id, day: source.day) ?? ""
+            let existingContextTitle = try store.sourceContextTitle(kind: source.kind, origin: "library", id: source.id, day: source.day) ?? ""
             let sourceLabel = source.kind == "video" ? "connected video" : "connected photo"
             let details = ["A \(sourceLabel) from \(source.day).", favorite,
                            locationLabel.isEmpty ? "" : "The photo's embedded location metadata places it near \(locationLabel); this does not establish where the user was for other activities.",
-                           clues.isEmpty ? "No visual clues are available; ask only what the user remembers." : "Uncertain visual clues, not verified facts: \(clues)"].filter { !$0.isEmpty }.joined(separator: "\n")
-            let revision = Self.interviewRevision([source.day, assetVersion, clues, favorite, locationLabel])
-            return InterviewSourceContext(revision: revision, details: details)
+                           clues.isEmpty ? "No visual clues are available; ask only what the user remembers." : "Uncertain visual clues, not verified facts: \(clues)",
+                           existingContext.isEmpty ? "" : "Previously added context: \(existingContext)",
+                           existingContextTitle.isEmpty ? "" : "Previously saved context title: \(existingContextTitle)"].filter { !$0.isEmpty }.joined(separator: "\n")
+            let revision = Self.interviewRevision([source.day, assetVersion, clues, favorite, locationLabel, existingContext, existingContextTitle])
+            return InterviewSourceContext(revision: revision, details: details,
+                                          userContext: existingContext.isEmpty ? nil : existingContext,
+                                          userContextTitle: existingContextTitle.isEmpty ? nil : existingContextTitle)
         }
         guard (access["calendar"] as? [String: Any])?["enabled"] as? Bool == true,
-              let liveEvent = eventStore.event(withIdentifier: source.id),
-              try dayInterval(source.day).contains(liveEvent.startDate),
-              try !store.contextItemHidden(day: source.day, source: "calendar", itemID: source.id),
-              (raw["events"] as? [[String: Any]])?.contains(where: { $0["id"] as? String == source.id }) == true else {
+              let cachedEvent = (raw["events"] as? [[String: Any]])?.first(where: { $0["id"] as? String == source.id }),
+              try !store.contextItemHidden(day: source.day, source: "calendar", itemID: source.id) else {
             throw ServiceError("source_unavailable", "This event is hidden, disconnected, or no longer available.")
         }
-        let title = liveEvent.title ?? "Untitled event"
-        let start = ISO8601DateFormatter().string(from: liveEvent.startDate)
-        let location = liveEvent.location ?? ""
-        let details = "Calendar plan for \(source.day). Title: \(title). Start: \(start). Location: \(location). This record is a plan and does not establish attendance."
-        let revision = Self.interviewRevision([source.day, title, start, ISO8601DateFormatter().string(from: liveEvent.endDate), location])
-        return InterviewSourceContext(revision: revision, details: details)
+        let liveEvent = eventStore.event(withIdentifier: source.id)
+        let title = liveEvent?.title ?? (cachedEvent["title"] as? String) ?? "Untitled event"
+        let start = (cachedEvent["start"] as? String) ?? liveEvent.map { ISO8601DateFormatter().string(from: $0.startDate) } ?? ""
+        let end = (cachedEvent["end"] as? String) ?? liveEvent.map { ISO8601DateFormatter().string(from: $0.endDate) } ?? ""
+        let location = liveEvent?.location ?? (cachedEvent["location"] as? String) ?? ""
+        let existingContext = try store.sourceContext(kind: "calendar", origin: "library", id: source.id, day: source.day) ?? ""
+        let existingContextTitle = try store.sourceContextTitle(kind: "calendar", origin: "library", id: source.id, day: source.day) ?? ""
+        let details = "Calendar plan for \(source.day). Title: \(title). Start: \(start). Location: \(location). This record is a plan and does not establish attendance." + (existingContext.isEmpty ? "" : "\nPreviously added context: \(existingContext)") + (existingContextTitle.isEmpty ? "" : "\nPreviously saved context title: \(existingContextTitle)")
+        let revision = Self.interviewRevision([source.day, title, start, end, location, existingContext, existingContextTitle])
+        return InterviewSourceContext(revision: revision, details: details,
+                                      userContext: existingContext.isEmpty ? nil : existingContext,
+                                      userContextTitle: existingContextTitle.isEmpty ? nil : existingContextTitle)
     }
 
     private static func interviewRevision(_ fields: [String]) -> String {
@@ -366,18 +376,34 @@ final class ResourceConnections {
             if !preferences.bool(forKey: photoLocationContextKey) {
                 for index in photos.indices { photos[index].removeValue(forKey: "locationLabel") }
             }
+            for index in photos.indices {
+                if let id = photos[index]["id"] as? String,
+                   let context = try store.sourceContext(kind: photos[index]["kind"] as? String == "video" ? "video" : "photo", origin: "library", id: id, day: day) {
+                    photos[index]["contextText"] = context
+                    let kind = photos[index]["kind"] as? String == "video" ? "video" : "photo"
+                    if let title = try store.sourceContextTitle(kind: kind, origin: "library", id: id, day: day) { photos[index]["contextTitle"] = title }
+                }
+            }
         }
-        let events = calendarEnabled ? try allEvents.filter { event in
+        var events = calendarEnabled ? try allEvents.filter { event in
             guard let id = event["id"] as? String else { return false }
             return try !store.contextItemHidden(day: day, source: "calendar", itemID: id)
         } : []
+        for index in events.indices {
+            if let id = events[index]["id"] as? String,
+               let context = try store.sourceContext(kind: "calendar", origin: "library", id: id, day: day) {
+                events[index]["contextText"] = context
+                if let title = try store.sourceContextTitle(kind: "calendar", origin: "library", id: id, day: day) { events[index]["contextTitle"] = title }
+            }
+        }
         return ["photos": photos,
                 "photoCount": photosEnabled ? (raw["photoCount"] as? Int ?? 0) : 0,
                 "events": events,
                 "photosAccess": photoAccess,
                 "calendarAccess": calendarAccess,
                 "photoOrder": try store.photoOrder(day: day),
-                "weatherHidden": try store.contextItemHidden(day: day, source: "weather", itemID: day)]
+                "weatherHidden": try store.contextItemHidden(day: day, source: "weather", itemID: day),
+                "headlinePhotoID": try store.headlinePhotoID(day: day) as Any? ?? NSNull()]
     }
 
     func setItemHidden(day: String, source: String, id: String, hidden: Bool) throws {
@@ -409,6 +435,31 @@ final class ResourceConnections {
         let mergedOrder = ids + (try store.photoOrder(day: day)).filter { !included.contains($0) }
         try store.savePhotoOrder(day: day, ids: mergedOrder)
         return ["photoOrder": mergedOrder]
+    }
+
+    func setHeadlinePhoto(day: String, id: String?) throws -> [String: Any] {
+        try JournalStore.validateDay(day)
+        if let id {
+            if let asset = try store.mediaAsset(id: id) {
+                guard asset.day == day, asset.kind == "photo", asset.hasPreview else {
+                    throw ServiceError("invalid", "Choose a saved photo from this day.")
+                }
+            } else {
+                let access = photoAccess()
+                guard try store.resourceEnabled("photos") == true,
+                      access == "authorized" || access == "limited" else {
+                    throw ServiceError("notFound", "This photo is not available in the connected Photos library.")
+                }
+                let interval = try dayInterval(day)
+                let matches = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil)
+                guard let photo = matches.firstObject, photo.mediaType == .image,
+                      let createdAt = photo.creationDate, interval.contains(createdAt) else {
+                    throw ServiceError("notFound", "Choose an available photo from this day.")
+                }
+            }
+        }
+        try store.saveHeadlinePhotoID(day: day, photoID: id)
+        return ["headlinePhotoID": id as Any? ?? NSNull()]
     }
 
     private func photoAccess() -> String {

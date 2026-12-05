@@ -1,3 +1,6 @@
+import {firstResourceSentence,visualResourceSummary} from './features/memories/mediaSummary.ts';
+import {generatedMemoryTitle} from './features/memories/memoryTitles.ts';
+
 export function localDay(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
@@ -66,18 +69,20 @@ function firstPersonText(text: string) {
     .replace(/\bwe had\b/gi,'I had').replace(/\bwe did\b/gi,'I did').replace(/\bwe do\b/gi,'I do')
     .replace(/\bwe\b/gi,'I').replace(/\bOur\b/g,'My').replace(/\bour\b/gi,'my').replace(/\bUs\b/g,'Me').replace(/\bus\b/gi,'me');
 }
-function firstPersonHeading(text: string) {
-  const sentence=text.trim().match(/^.*?[.!?](?:\s|$)/)?.[0].trim()??text.trim();
-  const personal=firstPersonText(sentence);
-  if(/^I\b|^My\b/.test(personal))return personal.length>78?personal.slice(0,75).replace(/\s+\S*$/,'')+'…':personal;
-  return `I remember: ${eventHeading(text)}`.slice(0,80);
+function topicHeading(text: string, context = '') {
+  return generatedMemoryTitle([text,context].filter(value=>value.trim()).join(' ')).slice(0,80);
+}
+function firstPersonResourceSentence(text: string) {
+  const sentence=firstPersonText(firstResourceSentence(text));
+  if(!sentence)return '';
+  return /^I\b|^My\b/i.test(sentence)?sentence:`I saw ${sentence[0].toLocaleLowerCase()}${sentence.slice(1)}`;
 }
 
 export function highlightEntry<T>(entries: T[]): T | undefined {
   return entries.find(entry => (entry as {allowsAI?: boolean}).allowsAI !== false);
 }
 
-type SummaryAccount = {body: string; allowsAI?: boolean; transcriptSource?: boolean; visualSource?: boolean; visualText?: string; originalMediaSource?: boolean; mediaKind?: string};
+type SummaryAccount = {body: string; allowsAI?: boolean; transcriptSource?: boolean; visualSource?: boolean; visualText?: string; originalMediaSource?: boolean; mediaKind?: string; userContextText?:string};
 const memoryInvitations = [
   'Add a memory',
   "Tell this day's story",
@@ -95,30 +100,31 @@ export function memoryInvitationHeading(day = '') {
 }
 /** A bounded, explicitly labeled source preview for devices without a generative model. */
 export function daySummary<T extends SummaryAccount>(entries: T[], _mediaCount = 0,
-  context: {day?:string;photos?: number; plans?: string[]; weather?: string; photoClues?: string[]} = {}) {
+  context: {day?:string;photos?: number; plans?: string[]; weather?: string; photoClues?: string[];photoNotes?:Array<{id:string;text:string}>} = {}) {
   const accounts = entries.filter(entry => entry.allowsAI !== false && entry.body.trim());
   const seen = new Set<string>();
   const originalAccounts = accounts.filter(entry=>entry.originalMediaSource||!entry.visualSource||entry.transcriptSource);
   const snippets = originalAccounts.flatMap(entry => {
-    const text = entry.body.trim().replace(/\s+/g,' ');
+    const visualOnly=entry.originalMediaSource&&entry.visualSource&&!entry.transcriptSource;
+    const text = (visualOnly ? visualResourceSummary(entry.visualText??entry.body) : entry.body).trim().replace(/\s+/g,' ');
+    if(visualOnly){const summary=firstPersonResourceSentence(text);return summary?[summary]:[];}
     const key = text.toLocaleLowerCase(); if(seen.has(key)) return []; seen.add(key);
-    const sentence = text.match(/^.*?[.!?](?:\s|$)/)?.[0].trim() ?? text;
+    const sentence=entry.transcriptSource?firstResourceSentence(text):(text.match(/^.*?[.!?](?:\s|$)/)?.[0].trim()??text);
     const short = firstPersonText(sentence.length > 100 ? sentence.slice(0,97).replace(/\s+\S*$/,'')+'…' : sentence);
-    if(entry.originalMediaSource&&entry.visualSource&&!entry.transcriptSource)return [`My ${entry.mediaKind??'media'} may show: ${short}`];
-    const visualLabel=entry.originalMediaSource&&entry.visualSource?`My ${entry.mediaKind??'media'} may show: `:'';
-    const personal=/^(?:I\b|My\b)/.test(short)?short:`I remember: ${short}`;
-    return [visualLabel+personal];
+    return [short];
   });
-  const visualSnippets = accounts.filter(entry=>entry.visualSource&&(!entry.originalMediaSource||entry.transcriptSource)).flatMap(entry=>{
-    const visual=(entry.visualText??entry.body).trim().replace(/^Visual clues \(may be incomplete\):\s*/i,'').replace(/\s+/g,' ');
-    const label=entry.originalMediaSource?`My ${entry.mediaKind??'media'} may show: `:'My photos may show: ';
-    return visual? [`${label}${visual.slice(0,180)}`]:[];
+  const visualSnippets = accounts.filter(entry=>entry.visualSource&&!entry.originalMediaSource).flatMap(entry=>{
+    const visual=visualResourceSummary(entry.visualText??entry.body);
+    const summary=visual?firstPersonResourceSentence(visual):'';
+    return summary?[summary]:[];
   });
   const support = [
+    ...accounts.flatMap(entry=>entry.userContextText?.trim()?[`I added context to my ${entry.mediaKind??'media'} memory: ${entry.userContextText.trim()}`]:[]),
     ...visualSnippets,
-    ...(context.photoClues ?? []).map(clue=>clue.startsWith('Photo location metadata: ')
-      ? `A photo's embedded location metadata points to ${clue.slice('Photo location metadata: '.length)}.`
-      : `My photos may show: ${clue}`),
+    ...(context.photoClues ?? []).flatMap(clue=>clue.startsWith('Photo location metadata: ')
+      ? [`A photo's embedded location metadata points to ${clue.slice('Photo location metadata: '.length)}.`]
+      : [firstPersonResourceSentence(visualResourceSummary(clue))].filter(Boolean)),
+    ...(context.photoNotes??[]).map(note=>`I remember about a photo: ${note.text}`),
     context.photos ? `I have ${context.photos} connected photo${context.photos===1?'':'s'} for this day.` : '',
     ...(context.plans?.length ? ['I had plans on my calendar, but that does not show whether they happened.'] : []),
     context.weather ? `In my selected city, the weather was ${context.weather}.` : ''
@@ -133,17 +139,20 @@ export function daySummary<T extends SummaryAccount>(entries: T[], _mediaCount =
       const name=lead.body.match(/called (.+?) has not/)?.[1];
       return {title:`My ${label}`,detail:name?`I added ${name} to this day; its contents have not been extracted.`:`I added a ${label} to this day; its contents have not been extracted.`};
     }
-    if(lead.originalMediaSource&&lead.visualSource&&!lead.transcriptSource)return {title:`My ${lead.mediaKind??'media'} may show: ${eventHeading(lead.visualText??lead.body)}`.slice(0,80),detail};
-    return {title:firstPersonHeading(lead.body),detail};
+    if(lead.originalMediaSource&&lead.visualSource&&!lead.transcriptSource)return {title:`My ${lead.mediaKind??'media'} · ${eventHeading(visualResourceSummary(lead.visualText??lead.body))}`.slice(0,80),detail};
+    return {title:topicHeading(lead.body,lead.userContextText),detail};
   }
-  const photoClue=context.photoClues?.find(clue=>clue.trim());
+  const photoClue=context.photoClues?.find(clue=>clue.trim()&&clue.startsWith('Photo location metadata: '))
+    ??context.photoClues?.map(visualResourceSummary).find(Boolean);
   if(photoClue){
     if(photoClue.startsWith('Photo location metadata: ')){
       const place=photoClue.slice('Photo location metadata: '.length);
       return {title:`Photo location · ${place}`.slice(0,80),detail:`A photo's embedded location metadata points to ${place}.`};
     }
-    const title=eventHeading(photoClue);
-    return {title:`My photos may show: ${title}`.slice(0,80),detail:`My photos may show: ${photoClue.trim()}`};
+    const visual=visualResourceSummary(photoClue);
+    if(!visual)return context.photos?{title:'My day in photos',detail:`I have ${context.photos} connected photos for this day.`}:{title:memoryInvitationHeading(context.day),detail:''};
+    const title=eventHeading(visual);
+    return {title:`My photos · ${title}`.slice(0,80),detail:firstPersonResourceSentence(visual)};
   }
   if(context.photos){
     return {title:'My day in photos',detail:`I have ${context.photos} connected photo${context.photos===1?'':'s'} for this day.`};

@@ -192,6 +192,23 @@ import CSQLite
         #expect(try store.mediaAssets().isEmpty)
     }
 
+    @Test func connectedUserContextCountsAsSavedMemory() throws {
+        let root = directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = try JournalStore(directory: root), day = "2026-11-12"
+        let dispatcher = Dispatcher(store: store)
+        func days() throws -> [[String: Any]] {
+            try #require(dispatcher.handle(["version":1,"requestId":UUID().uuidString,"method":"journal.listDays","params":[:]])["result"] as? [[String:Any]])
+        }
+        #expect(try days().isEmpty)
+        _ = try store.attachInterviewContext(kind: "photo", origin: "library", id: "photo-1", day: day, body: "A family picnic")
+        _ = try store.attachInterviewContext(kind: "calendar", origin: "library", id: "event-1", day: day, body: "We went together")
+        #expect(try days().first?["count"] as? Int == 2)
+        try store.setContextItemHidden(day: day, source: "photo", itemID: "photo-1", hidden: true)
+        #expect(try days().first?["count"] as? Int == 1)
+        try store.setContextItemHidden(day: day, source: "calendar", itemID: "event-1", hidden: true)
+        #expect(try days().isEmpty)
+    }
+
     @Test func incompleteAndCancelledMediaUploadsAreNotSaved() throws {
         let root = directory(); defer { try? FileManager.default.removeItem(at: root) }
         let store = try JournalStore(directory: root), library = try MediaLibrary(vault: root, store: store)

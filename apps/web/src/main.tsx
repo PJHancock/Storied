@@ -1,12 +1,13 @@
 import {createRoot} from 'react-dom/client';
 import App from './App';
 import './style.css';
-import './week-book.css';
-import './week-timeline.css';
+import './features/week/week-book.css';
+import './features/week/week-timeline.css';
 import './app-theme.css';
-import './calendar.css';
-import './settings.css';
-import './media-composer.css';
+import './features/calendar/calendar.css';
+import './features/settings/settings.css';
+import './features/settings/settings-redesign.css';
+import './features/memories/media-composer.css';
 import {installGlassInteraction} from './glassInteraction';
 const root = document.getElementById('root')!;
 createRoot(root).render(<App/>);

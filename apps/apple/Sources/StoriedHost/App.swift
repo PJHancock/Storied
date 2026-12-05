@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import AVFoundation
 import JournalServices
 import CoreFoundation
 import CryptoKit
@@ -200,6 +201,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
         }
         let clues = asset.analysisText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let transcript = asset.transcript?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let existingContext = asset.contextText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let existingContextTitle = asset.contextTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let details: String
         switch asset.kind {
         case "audio":
@@ -209,9 +212,12 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
         default:
             details = "An uploaded photo named \(asset.filename)." + (clues.isEmpty ? " No visual clues are available; ask only what the user remembers." : " Uncertain visual clues, not verified facts: \(clues)")
         }
-        let components = [asset.id, asset.day, asset.contentDigest ?? "", String(asset.analysisRevision ?? 0), clues, transcript].joined(separator: "\u{0}")
+        let components = [asset.id, asset.day, asset.contentDigest ?? "", String(asset.analysisRevision ?? 0), clues, transcript, existingContext, existingContextTitle].joined(separator: "\u{0}")
         let revision = SHA256.hash(data: Data(components.utf8)).map { String(format: "%02x", $0) }.joined()
-        return InterviewSourceContext(revision: revision, details: details)
+        let titleDetails = existingContextTitle.isEmpty ? "" : "\nPreviously saved context title: \(existingContextTitle)"
+        return InterviewSourceContext(revision: revision, details: details + (existingContext.isEmpty ? "" : "\nPreviously added context: \(existingContext)") + titleDetails,
+                                      userContext: existingContext.isEmpty ? nil : existingContext,
+                                      userContextTitle: existingContextTitle.isEmpty ? nil : existingContextTitle)
     }
     #if os(macOS)
     @MainActor private func chooseFolder(title: String, prompt: String) async -> URL? {
@@ -223,11 +229,44 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
     }
     #endif
     func trusted(_ url: URL?) -> Bool { policy.contains(url) }
+    private func requestSystemCaptureAccess(_ type: WKMediaCaptureType) async -> Bool {
+        func request(_ mediaType: AVMediaType) async -> Bool {
+            switch AVCaptureDevice.authorizationStatus(for: mediaType) {
+            case .authorized: return true
+            case .notDetermined:
+                return await withCheckedContinuation { continuation in
+                    AVCaptureDevice.requestAccess(for: mediaType) { continuation.resume(returning: $0) }
+                }
+            default: return false
+            }
+        }
+        switch type {
+        case .camera: return await request(.video)
+        case .microphone: return await request(.audio)
+        case .cameraAndMicrophone:
+            guard await request(.video) else { return false }
+            return await request(.audio)
+        @unknown default: return false
+        }
+    }
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
                  initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
                  decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         let localMainFrame = policy.permits(frame: frame.request.url, document: webView.url, isMainFrame: frame.isMainFrame)
-        decisionHandler(localMainFrame ? .grant : .deny)
+        guard localMainFrame else { decisionHandler(.deny); return }
+        #if os(iOS)
+        Task { @MainActor in
+            let authorized = await requestSystemCaptureAccess(type)
+            decisionHandler(authorized ? .grant : .deny)
+        }
+        #elseif os(macOS)
+        Task { @MainActor in
+            let authorized = await requestSystemCaptureAccess(type)
+            decisionHandler(authorized ? .grant : .deny)
+        }
+        #else
+        decisionHandler(.deny)
+        #endif
     }
 #if os(macOS)
     @MainActor func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
@@ -256,7 +295,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         guard policy.permits(frame: message.frameInfo.request.url, document: message.webView?.url, isMainFrame: message.frameInfo.isMainFrame) else { replyHandler(nil, "Untrusted bridge caller."); return }
         if let input = message.body as? [String: Any], let method = input["method"] as? String,
-           ["backup.openFolder", "backup.status", "backup.export", "backup.restore", "summary.sources", "resources.needsSync", "summary.cancelAll", "weather.cache.get", "weather.cache.save", "summary.start", "summary.status", "summary.cancel", "openai.status", "openai.configure", "openai.setEnabled", "openai.setVisualEnabled", "openai.setConnectedPhotosVisualEnabled", "openai.remove", "resources.status", "resources.setEnabled", "resources.setPhotoLocationContext", "resources.manageLimitedPhotos", "resources.day", "resources.sync", "resources.syncBatch", "resources.hideItem", "resources.setPhotoOrder", "media.list", "media.listAll", "media.begin", "media.append", "media.finish", "media.cancel", "media.preview", "media.read", "media.delete", "media.move", "media.setAI", "media.updateTranscript", "trash.list", "trash.restore", "visual.start", "visual.status", "visual.cancel", "speech.start", "speech.status", "speech.cancel", "dictation.start", "dictation.status", "dictation.stop", "dictation.cancel", "interviewer.prepare", "interviewer.ask", "interviewer.save", "writing.generatePromptTemplate"].contains(method) {
+           ["backup.openFolder", "backup.status", "backup.export", "backup.restore", "summary.sources", "resources.needsSync", "summary.cancelAll", "weather.cache.get", "weather.cache.save", "summary.start", "summary.status", "summary.cancel", "openai.status", "openai.configure", "openai.setEnabled", "openai.setVisualEnabled", "openai.setConnectedPhotosVisualEnabled", "openai.remove", "resources.status", "resources.setEnabled", "resources.setPhotoLocationContext", "resources.manageLimitedPhotos", "resources.day", "resources.sync", "resources.syncBatch", "resources.hideItem", "resources.setPhotoOrder", "resources.setHeadlinePhoto", "media.list", "media.listAll", "media.begin", "media.append", "media.finish", "media.cancel", "media.preview", "media.read", "media.delete", "media.move", "media.setAI", "media.updateTranscript", "media.updateTitle", "trash.list", "trash.restore", "visual.start", "visual.status", "visual.cancel", "speech.start", "speech.status", "speech.cancel", "dictation.start", "dictation.status", "dictation.stop", "dictation.cancel", "interviewer.prepare", "interviewer.ask", "interviewer.save", "writing.generatePromptTemplate"].contains(method) {
             guard let version = input["version"] as? NSNumber, CFGetTypeID(version) != CFBooleanGetTypeID(), version.intValue == 1, version.doubleValue == 1,
                   let requestID = input["requestId"] as? String, UUID(uuidString: requestID) != nil,
                   let params = input["params"] as? [String: Any], Set(input.keys) == ["version", "requestId", "method", "params"],
@@ -275,10 +314,10 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
                     case "writing.generatePromptTemplate":
                         guard Set(params.keys) == ["context"], let context = params["context"] as? String else { throw ServiceError("invalid", "Supply an optional topic for writing inspiration.") }
                         guard context.utf8.count <= 2_000 else { throw ServiceError("invalid", "Keep the generation request under 2,000 bytes.") }
-                        if AppleWritingPromptTemplateGenerator.available {
-                            result = try encoded(await AppleWritingPromptTemplateGenerator().generate(context: context))
-                        } else if let provider = try OpenAIProviderSettings.makeWritingPromptTemplateProvider() {
+                        if let provider = try OpenAIProviderSettings.makeWritingPromptTemplateProvider() {
                             result = try encoded(await provider.generate(context: context))
+                        } else if AppleWritingPromptTemplateGenerator.available {
+                            result = try encoded(await AppleWritingPromptTemplateGenerator().generate(context: context))
                         } else {
                             throw ServiceError("missing_key", "On-device AI is unavailable. Add an OpenAI API key in Settings to generate writing inspiration.")
                         }
@@ -287,7 +326,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
                               Set(sourceObject.keys) == ["kind", "origin", "id", "day"] else { throw ServiceError("invalid", "Select a source for context.") }
                         let source = try JSONDecoder().decode(InterviewSource.self, from: JSONSerialization.data(withJSONObject: sourceObject))
                         let context = try interviewContext(source)
-                        result = ["sourceRevision": context.revision]
+                        let media = try store.sourceContextMedia(kind: source.kind, origin: source.origin, id: source.id, day: source.day)
+                        result = try encoded(InterviewPreparation(sourceRevision: context.revision, media: media, contextText: context.userContext, contextTitle: context.userContextTitle))
                     case "interviewer.ask":
                         guard Set(params.keys) == ["source", "history"], let sourceObject = params["source"] as? [String: Any],
                               Set(sourceObject.keys) == ["kind", "origin", "id", "day"],
@@ -295,26 +335,44 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
                         let source = try JSONDecoder().decode(InterviewSource.self, from: JSONSerialization.data(withJSONObject: sourceObject))
                         let history = try JSONDecoder().decode([InterviewTurn].self, from: JSONSerialization.data(withJSONObject: historyObjects))
                         let context = try interviewContext(source)
-                        if AppleMemoryInterviewer.available {
-                            result = try encoded(await AppleMemoryInterviewer().nextQuestion(source: source, context: context, history: history))
-                        } else if let provider = try OpenAIProviderSettings.makeMemoryInterviewProvider() {
+                        if let provider = try OpenAIProviderSettings.makeMemoryInterviewProvider() {
                             result = try encoded(await provider.nextQuestion(source: source, context: context, history: history))
+                        } else if AppleMemoryInterviewer.available {
+                            result = try encoded(await AppleMemoryInterviewer().nextQuestion(source: source, context: context, history: history))
                         } else {
                             throw ServiceError("missing_key", "Apple Intelligence is unavailable. Add an OpenAI API key in Settings to use Help me remember.")
                         }
                     case "interviewer.save":
-                        guard Set(params.keys) == ["id", "source", "sourceRevision", "body", "timezone"],
-                              let id = params["id"] as? String, let sourceObject = params["source"] as? [String: Any],
+                        let saveKeys = Set(params.keys)
+                        let requiredSaveKeys: Set<String> = ["source", "sourceRevision", "body"]
+                        let allowedSaveKeys: Set<String> = ["source", "sourceRevision", "body", "mediaIDs", "replaceExisting", "contextTitle"]
+                        guard requiredSaveKeys.isSubset(of: saveKeys), saveKeys.isSubset(of: allowedSaveKeys),
+                              let sourceObject = params["source"] as? [String: Any],
                               Set(sourceObject.keys) == ["kind", "origin", "id", "day"], let sourceRevision = params["sourceRevision"] as? String,
-                              let body = params["body"] as? String, let timezone = params["timezone"] as? String else { throw ServiceError("invalid", "Supply the reviewed recollection and selected source.") }
+                              let body = params["body"] as? String else { throw ServiceError("invalid", "Supply the reviewed context and selected source.") }
+                        if let contextTitle = params["contextTitle"] as? String, contextTitle.count > 160 {
+                            throw ServiceError("invalid", "Keep the context title under 160 characters.")
+                        } else if params["contextTitle"] != nil && !(params["contextTitle"] is String) {
+                            throw ServiceError("invalid", "Supply a context title.")
+                        }
+                        let replaceExisting: Bool
+                        if let rawReplaceExisting = params["replaceExisting"] {
+                            guard let value = rawReplaceExisting as? NSNumber,
+                                  CFGetTypeID(value) == CFBooleanGetTypeID() else {
+                                throw ServiceError("invalid", "The context edit flag must be a boolean.")
+                            }
+                            replaceExisting = value.boolValue
+                        } else {
+                            replaceExisting = false
+                        }
+                        let mediaIDs = params["mediaIDs"] as? [String] ?? []
                         let source = try JSONDecoder().decode(InterviewSource.self, from: JSONSerialization.data(withJSONObject: sourceObject))
                         let context = try interviewContext(source)
                         guard context.revision == sourceRevision else { throw ServiceError("staleSource", "The selected source changed. Reopen the interviewer before saving.") }
-                        let saved = try store.createInterviewEntry(id: id, day: source.day, body: body, timezone: timezone,
-                            sourceKind: source.kind, sourceOrigin: source.origin, sourceID: source.id,
-                            sourceDay: source.day, sourceRevision: sourceRevision)
-                        _ = try? semanticIndex.index(id: saved.id, type: "text", revision: saved.revision, text: saved.body)
-                        result = try encoded(saved)
+                        if let asset = try store.attachInterviewContext(kind: source.kind, origin: source.origin, id: source.id, day: source.day, body: body, contextTitle: params["contextTitle"] as? String, mediaIDs: mediaIDs, replaceExisting: replaceExisting) {
+                            if asset.allowsAI == true { _ = try? semanticIndex.index(asset: asset) }
+                        }
+                        result = ["saved": true]
                     case "openai.status":
                         guard params.isEmpty else { throw ServiceError("invalid", "Unexpected parameters.") }
                         result = try encoded(OpenAIProviderSettings.status())
@@ -442,6 +500,19 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
                                     return false
                                 }
                             }
+                            if source.kind == "connected_user_context" {
+                                if source.id.hasPrefix("connected-user-context:calendar:") {
+                                    guard calendarEnabled else { return false }
+                                    let eventID = String(source.id.dropFirst("connected-user-context:calendar:".count))
+                                    return try !eventID.isEmpty && !store.contextItemHidden(day: source.day, source: "calendar", itemID: eventID)
+                                        && store.sourceContext(kind: "calendar", origin: "library", id: eventID, day: source.day) != nil
+                                }
+                                guard photosEnabled else { return false }
+                                let prefix = source.id.hasPrefix("connected-user-context:photo:") ? "connected-user-context:photo:" : "connected-user-context:"
+                                let photoID = String(source.id.dropFirst(prefix.count))
+                                return try !photoID.isEmpty && !store.contextItemHidden(day: source.day, source: "photo", itemID: photoID)
+                                    && store.sourceContext(kind: "photo", origin: "library", id: photoID, day: source.day) != nil
+                            }
                             if source.kind == "calendar_plan" && !calendarEnabled { return false }
                             if source.kind == "selected_city_weather" { if try store.contextItemHidden(day: source.day, source: "weather", itemID: source.day) { return false } }
                             return true
@@ -456,6 +527,10 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
                                     if let photoID = photo["id"] as? String, try !store.contextItemHidden(day: source.day, source: "photo", itemID: photoID) { visibleIDs.append(photoID) }
                                 }
                                 if visibleIDs.count == 1 { item["targetID"] = visibleIDs[0] }
+                            }
+                            if source.kind == "connected_user_context", source.id.hasPrefix("connected-user-context:") {
+                                let prefix = source.id.hasPrefix("connected-user-context:calendar:") ? "connected-user-context:calendar:" : source.id.hasPrefix("connected-user-context:photo:") ? "connected-user-context:photo:" : "connected-user-context:"
+                                item["targetID"] = String(source.id.dropFirst(prefix.count))
                             }
                             return item
                         }
@@ -516,6 +591,14 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
                         guard Set(params.keys) == ["day", "ids"], let day = params["day"] as? String,
                               let ids = params["ids"] as? [String] else { throw ServiceError("invalid", "Choose a photo order.") }
                         result = try connections.setPhotoOrder(day: day, ids: ids)
+                    case "resources.setHeadlinePhoto":
+                        guard Set(params.keys) == ["day", "id"], let day = params["day"] as? String,
+                              let rawID = params["id"] else { throw ServiceError("invalid", "Choose a photo for this day.") }
+                        let id: String?
+                        if rawID is NSNull { id = nil }
+                        else if let value = rawID as? String { id = value }
+                        else { throw ServiceError("invalid", "Choose a valid photo for this day.") }
+                        result = try connections.setHeadlinePhoto(day: day, id: id)
                     case "speech.start":
                         guard Set(params.keys) == ["id", "purpose"], let id = params["id"] as? String, let purpose = params["purpose"] as? String else { throw ServiceError("invalid", "Choose a saved recording and purpose.") }
                         result = try encoded(speechJobs.start(id: id, purpose: purpose))
@@ -558,6 +641,10 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
                         let asset = try store.updateMediaTranscript(id: id, transcript: transcript, expectedRevision: integer("expectedRevision", in: params))
                         if asset.allowsAI == true { _ = try? semanticIndex.index(asset: asset) }
                         result = try encoded(asset)
+                    case "media.updateTitle":
+                        guard Set(params.keys) == ["id", "title"],
+                              let id = params["id"] as? String, let title = params["title"] as? String else { throw ServiceError("invalid", "Supply a media name.") }
+                        result = try encoded(store.updateMediaDisplayTitle(id: id, title: title))
                     case "media.list":
                         guard Set(params.keys) == ["day"], let day = params["day"] as? String else { throw ServiceError("invalid", "Supply a journal day.") }
                         result = try encoded(mediaLibrary.list(day: day))
@@ -618,7 +705,19 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
             return
         }
         if (message.body as? [String: Any])?["method"] as? String == "search.query" {
-            _ = try? connections.status()
+            Task { @MainActor in
+                do {
+                    _ = try? connections.status()
+                    let provider = try OpenAIProviderSettings.makeSemanticSearchProvider()
+                    replyHandler(await dispatcher.handleSemanticSearch(message.body, provider: provider), nil)
+                } catch {
+                    let failure = error as? ServiceError ?? ServiceError("keychain", "Could not read the OpenAI key from Keychain.")
+                    let requestID = (message.body as? [String: Any])?["requestId"] as? String ?? "invalid"
+                    replyHandler(["version": 1, "requestId": requestID,
+                                  "error": ["code": failure.code, "message": failure.message, "retryable": false]], nil)
+                }
+            }
+            return
         }
         replyHandler(dispatcher.handle(message.body), nil)
     }
@@ -664,6 +763,8 @@ func makeJournal(holder: Holder, failed: @escaping (String) -> Void) -> WKWebVie
         #if os(iOS)
         // The capture preview and saved originals use inline HTML video elements.
         config.allowsInlineMediaPlayback = true
+        // Keep sound user-initiated, while allowing the muted camera stream to render inline.
+        config.mediaTypesRequiringUserActionForPlayback = [.audio]
         config.userContentController.addUserScript(WKUserScript(source: "document.documentElement.classList.add('ios-native-navigation')", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         #endif
         config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "journal")

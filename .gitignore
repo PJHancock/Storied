@@ -1,17 +1,13 @@
 node_modules/
 .build/
 apps/web/dist/
-apps/apple/.build/
-packages/JournalServices/.build/
 .env*
 !.env.example
 .DS_Store
 apps/apple/WebAssets/
 **/xcuserdata/
-
 **/.build/
 .superdesign/
-:-
 *.sqlite*
 *.db
 *.pem

@@ -1,9 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
 import {call} from '../../bridge';
-import {Icon} from '../../Icons';
+import {Icon} from '../../shared/ui/Icons.tsx';
 import type {LiveDictationStatus} from '../../../../../packages/contracts/bridge';
 
 type Props={value:string;onChange:(value:string)=>void;native:boolean};
+function combineQuery(typed:string,spoken:string){return [typed.trim(),spoken.trim()].filter(Boolean).join(' ');}
 
 export default function VoiceSearchField({value,onChange,native}:Props){
   const [dictation,setDictation]=useState<LiveDictationStatus|null>(null);
@@ -30,7 +31,8 @@ export default function VoiceSearchField({value,onChange,native}:Props){
         const status=await call('dictation.status',{id});
         if(!mounted.current||activeID.current!==id)return;
         setDictation(status);
-        if(status.transcript.trim())onChange(status.transcript);
+        if(status.state==='running')setMessage(status.message);
+        if(status.transcript.trim())onChange(combineQuery(originalQuery.current,status.transcript));
         if(status.state==='complete'){
           activeID.current=null;
           setDictation(null);
@@ -100,7 +102,7 @@ export default function VoiceSearchField({value,onChange,native}:Props){
   const listening=Boolean(dictation&&activeID.current);
   return <>
     <div className="search-query-row">
-      <label className="search-field"><Icon name="search"/><input aria-label="Search memories" type="search" value={value} disabled={listening||starting} onChange={event=>onChange(event.currentTarget.value)} placeholder="Search memories…"/></label>
+      <label className="search-field"><Icon name="search"/><input aria-label="Search memories" type="search" enterKeyHint="search" autoCapitalize="off" spellCheck={false} value={value} disabled={listening||starting} onChange={event=>onChange(event.currentTarget.value)} placeholder="Search memories…"/></label>
       {listening?<div className="search-voice-controls">
         <button className="search-voice-button primary" type="button" aria-label="Finish voice search" title="Finish voice search" disabled={finishing} onClick={()=>void finish()}><Icon name="stop"/></button>
         <button className="search-voice-button" type="button" aria-label="Discard voice search" title="Discard voice search" disabled={finishing} onClick={cancel}><Icon name="x"/></button>

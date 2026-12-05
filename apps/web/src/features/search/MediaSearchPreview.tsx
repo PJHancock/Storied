@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {call} from '../../bridge';
-import {Icon} from '../../Icons';
+import {Icon} from '../../shared/ui/Icons.tsx';
 import type {SemanticHit} from '../../../../../packages/contracts/bridge';
 
 export default function MediaSearchPreview({hit}: {hit: SemanticHit}) {

@@ -23,14 +23,15 @@ async function callNative<K extends keyof Methods>(method: K, params: Methods[K]
     if (method === 'draft.get') return { body: '' } as Methods[K]['result'];
     if (method === 'backup.status') return {available:false,restoredReady:false} as Methods[K]['result'];
     if (method === 'resources.status') return {photos:{enabled:false,access:'unavailable',locationContextEnabled:false},calendar:{enabled:false,access:'unavailable'}} as Methods[K]['result'];
-    if (method === 'resources.day') return {photos:[],photoCount:0,events:[],photosAccess:'unavailable',calendarAccess:'unavailable',weatherHidden:false} as unknown as Methods[K]['result'];
+    if (method === 'resources.day') return {photos:[],photoCount:0,events:[],photosAccess:'unavailable',calendarAccess:'unavailable',photoOrder:[],weatherHidden:false} as unknown as Methods[K]['result'];
     if (method === 'media.list') return [] as unknown as Methods[K]['result'];
-    if (method === 'search.query') return {hits:[],semanticAvailable:false} as Methods[K]['result'];
+    if (method === 'search.query') return {hits:[],semanticAvailable:false,semanticProvider:'unavailable',providerNotice:'Browser preview does not support semantic search.'} as Methods[K]['result'];
     throw new Error('Saving requires the Storied app.');
   }
   const requestId = crypto.randomUUID();
   let timer: ReturnType<typeof setTimeout>;
   const deadline = method === 'backup.export' || method === 'backup.restore' || method === 'backup.openFolder' ? 3600000
+    : method === 'search.query' ? 180000
     : method === 'dictation.start' ? 120000
     : method === 'interviewer.ask' || method === 'writing.generatePromptTemplate' ? 60000
     : (method === 'resources.sync' || method === 'resources.syncBatch') ? 300000

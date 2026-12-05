@@ -78,7 +78,7 @@ test('connected photos provide a first-person qualified summary or count-only he
 });
 test('fallback previews remain compact and deduplicate identical accounts',()=>{
   const repeated={body:'A walk by the lake.',allowsAI:true};
-  assert.equal(daySummary([repeated,repeated]).detail,'I remember: A walk by the lake.');
+  assert.equal(daySummary([repeated,repeated]).detail,'A walk by the lake.');
   const weAccount=daySummary([{body:'We walked by the lake with our friends.',allowsAI:true}]);
   assert.match(weAccount.title,/^I walked by the lake/);
   assert.match(weAccount.detail,/I walked by the lake with my friends/);

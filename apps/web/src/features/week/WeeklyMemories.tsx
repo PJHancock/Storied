@@ -1,13 +1,19 @@
 import {useEffect, useState} from 'react';
 import {call, isNative} from '../../bridge';
 import {daySummary, dateFor, localDay} from '../../journal';
-import {Icon} from '../../Icons';
-import SwipeGallery from '../../SwipeGallery';
+import {Icon} from '../../shared/ui/Icons.tsx';
 import type {Entry, InterviewSource, MediaAsset} from '../../../../../packages/contracts/bridge';
-import type {SpreadPhoto} from '../../photoSpread';
-import {numberedMediaLabels} from '../../mediaLabels';
+import type {SpreadPhoto} from './photoSpread.ts';
+import {generatedMemoryTitle,generatedMediaTitle} from '../memories/memoryTitles.ts';
+import {mediaResourceSummary} from '../memories/mediaSummary.ts';
 
-type DayContext = {assets?: MediaAsset[]; visuals?: SpreadPhoto[]; photoOrder?: string[]};
+type DayContext = {
+  assets?: MediaAsset[];
+  visuals?: SpreadPhoto[];
+  photoOrder?: string[];
+  photoNotes?: Array<{id:string;text:string;createdAt:string;kind:'photo'|'video';contextTitle?:string}>;
+  eventNotes?: Array<{id:string;title:string;start:string;text:string;contextTitle?:string}>;
+};
 type Props = {
   days: string[];
   entries: Record<string, Entry[]>;
@@ -15,18 +21,20 @@ type Props = {
   disabled?: boolean;
   onOpen: (day: string) => void;
   onAddContext?: (source: InterviewSource) => void;
-  onMovePhoto?: (day: string, ids: string[]) => void;
+  onAddTextContext: (day:string, id:string) => void;
 };
 type Memory = {
   key: string;
   day: string;
   createdAt: string;
-  kind: 'text'|'photo'|'video'|'audio';
+  kind: 'text'|'photo'|'video'|'audio'|'context';
   title: string;
   detail: string;
   asset?: MediaAsset;
   image?: string;
   source?: InterviewSource;
+  entryID?: string;
+  originLabel?: string;
 };
 type PhotoGroup = {kind:'photo-group';key:string;day:string;createdAt:string;items:Memory[]};
 type FeedMemory = Memory | PhotoGroup;
@@ -44,18 +52,11 @@ function shortText(text: string, limit = 180) {
   return `${normalized.slice(0, limit - 1).replace(/\s+\S*$/, '')}…`;
 }
 
-function generatedTitle(body: string) {
-  const sentence = body.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s/, 1)[0] ?? '';
-  const words = sentence.match(/\S+/g) ?? [];
-  const title = words.slice(0, 7).join(' ').replace(/[.!?]+$/, '');
-  return `${title}${words.length > 7 ? '…' : ''}` || 'A saved thought';
-}
-
 function UploadedPreview({asset}: {asset: MediaAsset}) {
   const [preview, setPreview] = useState('');
   useEffect(() => {
     let active = true;
-    if (!isNative() || !asset.hasPreview || (asset.kind !== 'photo' && asset.kind !== 'video')) return () => {active = false;};
+    if (!isNative() || (asset.kind !== 'photo' && asset.kind !== 'video') || (asset.kind === 'photo' && !asset.hasPreview)) return () => {active = false;};
     void call('media.preview', {id: asset.id}).then(result => {
       if (active) setPreview(`data:image/jpeg;base64,${result.base64}`);
     }).catch(() => undefined);
@@ -64,30 +65,41 @@ function UploadedPreview({asset}: {asset: MediaAsset}) {
   return preview ? <img src={preview} alt={asset.kind === 'video' ? 'Video preview' : 'Photo'} loading="lazy"/> : null;
 }
 
-export default function WeeklyMemories({days, entries, contexts, disabled = false, onOpen, onAddContext, onMovePhoto}: Props) {
+export default function WeeklyMemories({days, entries, contexts, disabled = false, onOpen, onAddContext, onAddTextContext}: Props) {
   const memories: Memory[] = [];
   for (const day of days) {
     if (day > localDay()) continue;
     for (const entry of entries[day] ?? []) {
       const summary = daySummary([entry], 0, {day});
       memories.push({
-        key: `text:${entry.id}`, day, createdAt: entry.createdAt, kind: 'text',
-        title: generatedTitle(entry.body),
+        key: `text:${entry.id}`, day, createdAt: entry.createdAt, kind: 'text', entryID:entry.id,
+        title: entry.title?.trim()||generatedMemoryTitle(entry.body),
         detail: shortText(summary?.detail || entry.body),
       });
     }
 
     const context = contexts[day];
+    for (const note of context?.photoNotes ?? []) {
+      memories.push({
+        key:`photo-context:${note.id}`,day,createdAt:note.createdAt,kind:'context',
+        title:note.contextTitle?.trim()||generatedMemoryTitle(note.text),detail:shortText(note.text),originLabel:note.kind==='video'?'VIDEO CONTEXT':'PHOTO CONTEXT',
+      });
+    }
+    for (const note of context?.eventNotes ?? []) {
+      memories.push({
+        key:`calendar-context:${note.id}`,day,createdAt:note.start,kind:'context',
+        title:note.contextTitle?.trim()||generatedMemoryTitle(note.text),detail:shortText(note.text),originLabel:`ABOUT ${note.title || 'CALENDAR EVENT'}`,
+      });
+    }
+
     const uploaded = context?.assets ?? [];
-    const mediaLabels = numberedMediaLabels(uploaded);
     for (const asset of uploaded) {
-      const sourceText = asset.kind === 'audio' ? asset.transcript : '';
-      const title = mediaLabels.get(asset.id)
-        ?? (sourceText?.trim() ? shortText(sourceText.split(/[\n.!?]/, 1)[0], 72) : asset.filename);
+      const title = asset.displayTitle?.trim() || generatedMediaTitle(asset);
       memories.push({
         key: `asset:${asset.id}`, day, createdAt: asset.createdAt, kind: asset.kind,
         title: title || (asset.kind === 'audio' ? 'Audio memory' : asset.kind === 'video' ? 'Video memory' : 'Photo memory'),
-        detail: sourceText?.trim() ? shortText(sourceText) : asset.kind === 'audio' ? 'Audio recording' : '',
+        detail: mediaResourceSummary(asset),
+        originLabel:asset.contextText?.trim()?`CONTEXT · ${asset.contextTitle?.trim()||generatedMemoryTitle(asset.contextText)}`:undefined,
         asset,
         source:{kind:asset.kind,origin:'upload',id:asset.id,day},
       });
@@ -143,29 +155,29 @@ export default function WeeklyMemories({days, entries, contexts, disabled = fals
   if (!memories.length) return <p className="weekly-memories-empty">No memories saved this week yet.</p>;
 
   return <div className="weekly-memories">
-    {feed.map(item => item.kind === 'photo-group' ? <article className={`weekly-memory weekly-photo-group ${item.items.length>5?'weekly-photo-group--gallery':''}`} key={item.key}>
+    {feed.map(item => item.kind === 'photo-group' ? <article className="weekly-memory weekly-photo-group" key={item.key}>
       <div className="weekly-photo-group-heading"><span className="weekly-memory-date">{dateLabel(item.day, item.createdAt)}</span>
         {onAddContext && item.items.find(memory => memory.source)?.source && <button className="weekly-add-context" type="button" aria-label={`Add context to this ${item.items.find(memory => memory.source)!.source!.kind}`} disabled={disabled||!isNative()} onClick={()=>onAddContext(item.items.find(memory => memory.source)!.source!)}>Add context</button>}
       </div>
-      {item.items.length<=5?<div className={`weekly-photo-grid weekly-photo-grid--${item.items.length===1?'single':item.items.length===2?'duo':'collage'}`} aria-label={`${item.items.length} photos from ${dateLabel(item.day,item.createdAt)}`}>{item.items.map((memory,index)=><div className="weekly-photo-tile" key={memory.key}>
-        <button className="weekly-memory-image" type="button" disabled={disabled} aria-label={`Open ${memory.kind} from ${dateLabel(item.day,memory.createdAt)}`} onClick={()=>onOpen(item.day)}>
-          {memory.image ? <img src={memory.image} alt={memory.kind === 'video' ? 'Video preview' : 'Photo'} loading="lazy"/> : memory.asset && <UploadedPreview asset={memory.asset}/>}
-          {memory.kind === 'video' && <span className="weekly-memory-play"><Icon name="play" size={16}/></span>}
-          {memory.kind === 'photo' && !memory.image && !memory.asset?.hasPreview && <span className="weekly-memory-fallback"><Icon name="image"/></span>}
-        </button>
-        {item.items.length>1&&<span className="weekly-photo-order-controls">
-          <button type="button" disabled={disabled||index===0||!onMovePhoto} aria-label="Move photo earlier" title="Move earlier" onClick={()=>{const ids=item.items.map(entry=>entry.source?.id??entry.asset?.id??entry.key);[ids[index-1],ids[index]]=[ids[index],ids[index-1]];onMovePhoto?.(item.day,ids);}}>↑</button>
-          <button type="button" disabled={disabled||index===item.items.length-1||!onMovePhoto} aria-label="Move photo later" title="Move later" onClick={()=>{const ids=item.items.map(entry=>entry.source?.id??entry.asset?.id??entry.key);[ids[index+1],ids[index]]=[ids[index],ids[index+1]];onMovePhoto?.(item.day,ids);}}>↓</button>
-        </span>}
-      </div>)}</div>:<><SwipeGallery items={item.items} getKey={memory=>memory.key} label={`${item.items.length} photos from ${dateLabel(item.day,item.createdAt)}`} disabled={disabled} className="weekly-photo-gallery" renderItem={memory=><span className="weekly-memory-image weekly-memory-image--large">
-        {memory.image ? <img src={memory.image} alt={memory.kind === 'video' ? 'Video preview' : 'Photo'} loading="lazy"/> : memory.asset && <UploadedPreview asset={memory.asset}/>}
-        {memory.kind === 'video' && <span className="weekly-memory-play"><Icon name="play" size={16}/></span>}
-        {memory.kind === 'photo' && !memory.image && !memory.asset?.hasPreview && <span className="weekly-memory-fallback"><Icon name="image"/></span>}
-      </span>}/><button className="weekly-photo-group-open" type="button" disabled={disabled} onClick={() => onOpen(item.day)}>Open day</button></>}
-    </article> : <article className="weekly-memory" key={item.key}>
-      <button className="weekly-memory-open" type="button" disabled={disabled} onClick={() => onOpen(item.day)} aria-label={`Open ${dateLabel(item.day, item.createdAt)}: ${item.title}`}>
+      <div className={`weekly-photo-grid ${item.items.length===1?'weekly-photo-grid--single':`weekly-photo-grid--collage weekly-photo-grid--count-${Math.min(item.items.length,5)}`}`} role="group" aria-label={`${item.items.length} photos from ${dateLabel(item.day,item.createdAt)}`}>
+        {item.items.slice(0,5).map((memory,index)=><div className="weekly-photo-tile" key={memory.key}>
+          <button className="weekly-memory-image" type="button" disabled={disabled} aria-label={`Open ${memory.kind} from ${dateLabel(item.day,memory.createdAt)}`} onClick={()=>onOpen(item.day)}>
+            {memory.image ? <img src={memory.image} alt={memory.kind === 'video' ? 'Video preview' : 'Photo'} loading="lazy"/> : memory.asset && <UploadedPreview asset={memory.asset}/>}
+            {memory.kind === 'video' && <span className="weekly-memory-play"><Icon name="play" size={16}/></span>}
+            {memory.kind === 'photo' && !memory.image && !memory.asset?.hasPreview && <span className="weekly-memory-fallback"><Icon name="image"/></span>}
+            {index===4&&item.items.length>5&&<span className="weekly-photo-more">+{item.items.length-5}</span>}
+          </button>
+        </div>)}
+      </div>
+    </article> : <article className={`weekly-memory${item.kind==='text'||item.kind==='context'?' weekly-text-memory':''}${item.kind==='context'?' weekly-context-memory':''}`} key={item.key}>
+      {(item.kind==='text'||item.kind==='context')&&<div className={`weekly-text-memory-heading${item.kind==='context'?' weekly-context-memory-heading':''}`}>
         <span className="weekly-memory-date">{dateLabel(item.day, item.createdAt)}</span>
+        {item.kind==='text'&&item.entryID&&<button className="weekly-add-context weekly-memory-add-context" type="button" disabled={disabled||!isNative()} onClick={()=>onAddTextContext(item.day,item.entryID!)}>Add context</button>}
+      </div>}
+      <button className="weekly-memory-open" type="button" disabled={disabled} onClick={() => onOpen(item.day)} aria-label={`Open ${dateLabel(item.day, item.createdAt)}: ${item.title}`}>
+        {item.kind!=='text'&&item.kind!=='context'&&<span className="weekly-memory-date">{dateLabel(item.day, item.createdAt)}</span>}
         <span className="weekly-memory-copy">
+          {item.originLabel&&<span className="weekly-memory-kind">{item.originLabel}</span>}
           <span className="weekly-memory-title">{item.title}</span>
           <span className="weekly-memory-detail">{item.detail}</span>
         </span>
