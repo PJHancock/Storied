@@ -1,6 +1,6 @@
 # Storied
 
-Storied is a scrapbook-style journal that brings your notes, photos, recordings, and event context together in a book of dated memories.
+Storied is a memory-focused journal that automatically gathers your notes, photos, recordings, and event context together to make journaling easy.
 
 ## Features
 
