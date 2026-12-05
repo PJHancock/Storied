@@ -16,8 +16,8 @@ Storied is a scrapbook-style journal that brings your notes, photos, recordings,
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/weekly-journal.png" width="320" alt="Storied weekly journal page with day selector and weekly summary"></td>
-    <td><img src="docs/screenshots/semantic-search.png" width="320" alt="Storied search page showing semantic matches and match percentages"></td>
+    <td><img src="./assets/screenshots/weekly-journal.png" width="320" alt="Storied weekly journal page with day selector and weekly summary"></td>
+    <td><img src="./assets/screenshots/semantic-search.png" width="320" alt="Storied search page showing semantic matches and match percentages"></td>
   </tr>
 </table>
 
