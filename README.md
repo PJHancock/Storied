@@ -12,8 +12,6 @@ Storied is a scrapbook-style journal that brings your notes, photos, recordings,
 - **Book-like journal:** Browse weekly spreads and day pages with scrapbook-inspired paper, color themes, photos, calendar events, and selected-city weather.
 - **Recently Deleted:** Restore deleted memories for up to seven days.
 
-## Screenshots
-
 <table>
   <tr>
     <td><img src="./assets/screenshots/weekly-journal.png" width="320" alt="Storied weekly journal page with day selector and weekly summary"></td>
