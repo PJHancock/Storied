@@ -1,6 +1,6 @@
 # Storied
 
-Storied is a memory-focused journal that automatically gathers your notes, photos, recordings, and event context together to make journaling easy.
+Storied is a memory-focused journal that automatically collects your notes, photos, recordings, and contextual event data into a single timeline. Using LLM-powered summaries, it transforms everyday moments into organized, meaningful journal entries with minimal effort.
 
 ## Features
 
