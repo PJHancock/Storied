@@ -1,43 +1,75 @@
 # Storied
 
-Storied is a memory-focused journal that automatically collects your notes, photos, recordings, and contextual event data into a single timeline. Using LLM-powered summaries, it transforms everyday moments into organized, meaningful journal entries with minimal effort.
+Storied is a personal, scrapbook-style journal that brings notes, photos, recordings, and optional event context into a dated memory timeline. AI-assisted summaries and search make those memories easier to revisit.
 
-## Features
+## What it does
 
-- **Automatic summaries:** Storied creates daily and weekly summaries from saved memories and refreshes them as the source material changes. Summaries use a first-person voice and avoid adding unsupported details or emotions.
-- **Semantic search:** Search finds exact phrases and related ideas, with match percentages and the matching passage. Text is embedded in sentence-sized chunks; calendar events contribute their titles, while added event context is indexed separately.
-- **Multimodal memories:** Add text, photos, audio, or video. Speech transcripts, visual descriptions, and recognized text from images and sampled video frames can inform summaries and search; Storied embeds that extracted text rather than raw media in a shared vector space.
-- **On-device and optional AI:** Apple models can handle embeddings, transcription, and visual analysis on supported devices. OpenAI can be enabled for selected summaries, search, and image-understanding features.
-- **Memory prompts and titles:** Varied prompts help you recall the people, details, and circumstances around a moment. Memories receive editable titles, and context you add becomes its own original memory.
-- **Book-like journal:** Browse weekly spreads and day pages with scrapbook-inspired paper, color themes, photos, calendar events, and selected-city weather.
-- **Recently Deleted:** Restore deleted memories for up to seven days.
+- Creates daily, weekly, and monthly summaries from original memories.
+- Transcribes audio and video and extracts descriptions and recognized text from supported media so that memories can be summarized and searched.
+- Searches by exact words and related meaning using sentence embeddings.
+- Adds Apple Calendar context, Apple Photos, and selected-city weather when the user enables those integrations.
+- Offers memory prompts, editable titles, color palettes, backup and restore, and a seven-day Recently Deleted area.
 
+Apple's on-device models are used where available. OpenAI features are optional and can be configured for selected summaries, search, prompts, and image understanding.
 <table>
   <tr>
-    <td><img src="./assets/screenshots/weekly-journal.png" width="320" alt="Storied weekly journal page with day selector and weekly summary"></td>
-    <td><img src="./assets/screenshots/semantic-search.png" width="320" alt="Storied search page showing semantic matches and match percentages"></td>
+    <td><img src="assets/weekly-journal.png" width="230" alt="Storied weekly journal with day selector and weekly summary"><br><sub>Weekly journal</sub></td>
+    <td><img src="assets/day.png" width="230" alt="Storied day page showing original memories and day summary"><br><sub>Day page</sub></td>
+  </tr>
+  <tr>
+    <td><img src="assets/calendar.png" width="230" alt="Storied calendar with monthly memory markers"><br><sub>Calendar</sub></td>
+    <td><img src="assets/semantic-search.png" width="230" alt="Storied search results with semantic matches"><br><sub>Search</sub></td>
   </tr>
 </table>
 
-## Privacy and tools
+## Architecture
 
-Journal data and attached media are stored in the local device vault. When OpenAI features are enabled, selected queries, text, descriptions, or images may be sent to OpenAI; original audio and video files are not uploaded for summaries. API use may incur charges.
+The web interface is shared by the Mac and iPhone apps. It runs in a `WKWebView`; the native bridge sends typed requests to Swift services, which handle journal storage and Apple integrations.
 
-Storied uses React and TypeScript in a SwiftUI/WKWebView host, with SQLite storage and Apple frameworks for NaturalLanguage, Speech, Vision, AVFoundation, Photos, and Calendar. Optional AI providers are Apple Intelligence and OpenAI; weather comes from Open-Meteo.
+![UML architecture diagram for Storied](assets/UML-Architecture.png)
 
-## Run on Mac
+Apple frameworks provide access to features such as Photos, Calendar, Speech, Vision, and AVFoundation, subject to device support and user permission. Weather data comes from Open-Meteo. Journal records and attached media are stored locally. When an OpenAI-backed feature is enabled, the relevant query, text, description, or image may be sent to OpenAI; original audio and video files are not uploaded for summary generation. API use may incur charges.
 
-Requires Node.js and a compatible Swift toolchain. From the repository root:
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `apps/web/src/` | Shared React interface, organized by feature: calendar, memories, search, settings, summaries, and weekly journal. |
+| `apps/apple/` | SwiftUI host, Xcode project, app assets, and iOS build configuration. |
+| `packages/JournalServices/` | Swift services for SQLite storage, summaries, search, media analysis, backup, and native integrations. |
+| `packages/contracts/` | TypeScript definitions for messages exchanged over the native bridge. |
+| `assets/` | App screenshots and the UML architecture diagram. |
+| `scripts/` | Web build, Mac packaging, iOS asset preparation, diagnostics, and native test commands. |
+| `vendor/npm/` | Vendored npm archives used by the offline install. |
+
+`package.json` and `package-lock.json` define and lock the JavaScript dependencies. `node_modules/`, `.build/`, `apps/web/dist/`, and `apps/apple/WebAssets/` are generated locally and ignored by Git; build commands recreate the required outputs.
+
+## Build and run on Mac
+
+Requires macOS, Node.js, and Xcode command-line tools with a compatible Swift toolchain. From this directory:
 
 ```sh
 npm install --offline --ignore-scripts --cache /private/tmp/storied-npm
 npm run package
+open .build/Storied.app
 ```
 
-Open `.build/Storied.app`. The local journal is stored under `~/Library/Application Support/Storied`.
+The journal database is stored under `~/Library/Application Support/Storied`.
 
-## Run on iPhone or iPad
+For a browser preview without native storage or Apple integrations:
 
-Open `apps/apple/Storied.xcodeproj` in Xcode, select the **Storied** scheme, choose a simulator or signed device, and build. Xcode refreshes the bundled interface as part of the build.
+```sh
+npm run dev
+```
 
-For a browser preview, run `npm run dev`; it does not provide native storage or device integrations.
+## Build for iPhone or iPad
+
+Install the JavaScript dependencies with the offline command above, then open `apps/apple/Storied.xcodeproj` in Xcode. Select the **Storied** scheme and a simulator or signed device, then build. The Xcode build phase runs `scripts/prepare-ios.sh` to rebuild and copy the web assets.
+
+## Development commands
+
+```sh
+npm run build       # Type-check and build the shared web interface
+npm run test:web    # Run web-side unit tests
+npm test            # Run JournalServices Swift tests
+```
